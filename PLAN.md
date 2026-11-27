@@ -160,9 +160,15 @@ La ubicación del usuario se obtiene con la geolocalización del navegador, con 
 | ⏭️     | **F5 · Beta y lanzamiento**  | Mapa propio (PMTiles en R2), Umami, Sentry, Lighthouse CI, sucursales reales verificadas                                               | En línea con un grupo pequeño de pacientes (tu hermana primero)                                    |
 | ⏳     | **Después**                  | Bot de WhatsApp (reutiliza `server/services`), lectura de webs de farmacias, acuerdos con cadenas                                      | —                                                                                                  |
 
-## Dónde quedamos (2026-11-26)
+## Dónde quedamos (2026-11-27)
 
-F0 a F4 en producción; la F5 avanza en producción (ver checklist). **Sigue la F5.**
+F0 a F4 en producción. La F5 va por la mitad, todo lo hecho ya está en producción (último deploy: `c7be452`). **Sigue la F5.**
+
+**Orden sugerido para la próxima sesión**
+
+1. **Mapa propio (PMTiles en R2 + mapa vectorial):** quita la dependencia de las teselas de OpenStreetMap y arregla el LCP de resultados (canvas no cuenta para LCP). Antes de decidir, comparar el peso de MapLibre con Leaflet (Lighthouse CI frena si el JS pasa de 1 MB). Alternativa más barata: mostrar la lista antes que el mapa en el celular (decisión de diseño del dueño)
+2. **Pin en `/admin`** para corregir coordenadas (113 sucursales usan las de Google)
+3. **Lanzamiento** (`INDEXING=1`, `ROBOTS_TAG=all`) cuando haya reportes reales y la hermana del dueño haya usado la app
 
 **Pendiente del dueño del proyecto**
 
@@ -170,6 +176,9 @@ F0 a F4 en producción; la F5 avanza en producción (ver checklist). **Sigue la 
 - [x] Revisar `/privacidad` y `/terminos` (revisados por el dueño el 2026-11-26)
 - [ ] Google Cloud → Desarrollo de la marca: `https://myfarma.net/privacidad` y `https://myfarma.net/terminos`
 - [ ] Hacer revisar `/privacidad` y `/terminos` con alguien que conozca la Ley 81 de 2019
+- [ ] **Lo que más mueve la aguja:** ronda de llamadas a las cadenas por los 15 medicamentos del catálogo, cargando lo averiguado en `/admin/carga` (empezar por El Javillo: metotrexato no había en ninguna sucursal)
+- [ ] Darle la app a la hermana del dueño y anotar lo que le cueste o le falte
+- [ ] Volver a El Javillo preguntando por el regente o el gerente, con la hoja impresa (artifact "MyFarma · Hoja para farmacias")
 - [ ] Llamar a las farmacias de `D:/Workspace/LeadSeeker/farmacias_ciudad_panama.xlsx` (464 en Ciudad de Panamá) y marcar "Llamada: confirmado" = sí; corregir teléfono u horario en la hoja si cambió
 - [ ] Opcional: cambiar la API key de Resend por una solo de envío limitada a `myfarma.net` (la actual tiene acceso completo)
 
@@ -187,6 +196,8 @@ F0 a F4 en producción; la F5 avanza en producción (ver checklist). **Sigue la 
 - [x] Lighthouse CI en el job e2e (`lighthouserc.json`): error si baja accesibilidad o buenas prácticas de 0.95, CLS > 0.1 o el JS pasa de 1 MB; rendimiento: inicio ≥ 0.7 y resultados ≥ 0.6 (error), ficha ≥ 0.8 (aviso); TBT ≤ 300 ms en las tres. El CI varía mucho entre corridas (inicio dio 0.75, 0.98 y 0.78 seguidas): los límites frenan regresiones grandes, no ruido. Accesibilidad en 100 (contraste de ok/warn/bad/muted, aria en filtros, `<dl>` de la ficha). Sentry del navegador se carga diferido: +3 KB gzip en la carga inicial en vez de +67 KB
 - [ ] LCP de resultados (~10 s en Lighthouse, celular lento): la tesela del mapa es el elemento más grande. Se resuelve con el mapa vectorial propio (canvas no cuenta para LCP) o mostrando la lista antes que el mapa en el celular
 - [x] Etiqueta "Beta" en lugar de "Datos de ejemplo" y nuevo texto del pie
+- [x] Ubicación real: "Tu zona" en la barra pide la ubicación y la recuerda (cookie `myfarma-loc`, ~100 m, 30 días, solo en el navegador); resultados la leen en el servidor; "Olvidar ubicación"
+- [x] Teléfono de la ficha como enlace `tel:` ("Llamar")
 - [ ] Lanzamiento: `INDEXING=1` y `ROBOTS_TAG=all` en el `.env` del servidor cuando haya reportes reales
 
 **Para la próxima sesión (trucos del entorno)**
@@ -195,6 +206,13 @@ F0 a F4 en producción; la F5 avanza en producción (ver checklist). **Sigue la 
 - Si el navegador se recarga solo en bucle en desarrollo (o tras correr `pnpm build` con `pnpm dev` abierto): parar `pnpm dev`, borrar `.next/dev` y volver a arrancar
 - Los e2e de alertas y moderación necesitan `pnpm worker` corriendo y `ADMIN_EMAILS` con `e2e-admin@myfarma.local` en el `.env` local
 - El límite de 5 enlaces por hora también frena los e2e repetidos: `docker compose exec redis redis-cli --scan --pattern "rl:signin*"` y borrar esas claves
+- Si la app local da "Algo falló", revisar que Docker Desktop esté abierto (`pnpm services:up`)
+- `prisma migrate dev` no corre sin terminal interactiva: generar el SQL con `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` en una carpeta nueva de `prisma/migrations` y aplicar con `pnpm db:deploy` + `pnpm db:generate`
+- Los e2e en local fallan en paralelo porque `pnpm dev` compila lento al entrar por correo: `pnpm exec playwright test --workers=1` (en el CI pasan)
+- Lighthouse en local: `pnpm build`, `pnpm start` y `CHROME_PATH=<chromium de Playwright> pnpm lighthouse`
+- Deploy: un push que solo toca `.md` no despliega (`gh workflow run deploy.yml` si hace falta) y relanzar un deploy sin cambios sale de la caché de Docker (no sube source maps a Sentry)
+- `gh secret set` no puede pedir el valor en Git Bash (MinTTY): `read -rs X` y luego `printf '%s' "$X" | gh secret set NOMBRE`
+- Sentry v11: `withSentryConfig` se importa de `@sentry/nextjs/config` y la privacidad va en `dataCollection` (ya no existe `sendDefaultPii`)
 
 ## F2 en detalle (siguiente sesión)
 
