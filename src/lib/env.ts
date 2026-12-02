@@ -33,6 +33,8 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().default("mailto:hola@myfarma.net"),
+  /** "1": el worker sincroniza la existencia con la tienda en línea de Super Xtra (07:00 y 15:00). */
+  XTRA_SYNC: z.enum(["0", "1"]).default("0"),
   /** Dónde el worker encuentra la app (red interna de Docker en producción). */
   APP_INTERNAL_URL: z.url().default("http://localhost:3000"),
 });

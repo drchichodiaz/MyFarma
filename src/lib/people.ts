@@ -18,8 +18,14 @@ function capitalize(word: string) {
   return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
 }
 
-/** Quién aparece como autor de un reporte: los cargados por llamada salen a nombre de MyFarma. */
+/**
+ * Quién aparece como autor de un reporte: los cargados por llamada salen a nombre de MyFarma y los
+ * que publica la tienda en línea de la cadena, como tales (nunca con el nombre de una persona).
+ */
 export const CALL_REPORTER = "MyFarma (llamada)";
-export function reporterName(name: string | null | undefined, source: "USER" | "CALL") {
-  return source === "CALL" ? CALL_REPORTER : publicName(name);
+export const SITE_REPORTER = "Tienda en línea de la cadena";
+export function reporterName(name: string | null | undefined, source: "USER" | "CALL" | "SITE") {
+  if (source === "CALL") return CALL_REPORTER;
+  if (source === "SITE") return SITE_REPORTER;
+  return publicName(name);
 }

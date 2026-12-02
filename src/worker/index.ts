@@ -1,5 +1,6 @@
 /**
- * Worker de MyFarma (contenedor aparte, mismo código que la app): alertas y fotos.
+ * Worker de MyFarma (contenedor aparte, mismo código que la app): alertas, fotos y la
+ * sincronización con la tienda en línea de Super Xtra (si XTRA_SYNC=1).
  *
  *   pnpm worker   →   tsx --conditions=react-server src/worker/index.ts
  *
@@ -7,7 +8,8 @@
  */
 // Primero Sentry, para que vea los errores de todo lo que se carga después.
 import { flushSentry, reportJobFailure } from "./sentry";
-import { Worker } from "bullmq";
+import { Queue, Worker } from "bullmq";
+import { env } from "@/lib/env";
 import { db } from "@/server/db";
 import {
   ALERT_QUEUE,
@@ -20,6 +22,7 @@ import {
 import { photosEnabled } from "@/server/storage";
 import { dispatchAlerts } from "./dispatch-alerts";
 import { failPhoto, processPhoto } from "./process-photo";
+import { syncXtra } from "./xtra/sync";
 
 const workers: Worker[] = [];
 
@@ -36,6 +39,42 @@ alerts.on("failed", (job, error) => {
   }
 });
 workers.push(alerts);
+
+// ── Tienda en línea de Super Xtra: existencia por sucursal, a las 07:00 y 15:00 de Panamá ──
+const SYNC_QUEUE = "sync";
+const syncQueue = new Queue(SYNC_QUEUE, { connection: queueConnection() });
+if (env.XTRA_SYNC === "1") {
+  void syncQueue
+    .upsertJobScheduler(
+      "xtra",
+      { pattern: "0 7,15 * * *", tz: "America/Panama" },
+      { name: "xtra", opts: { removeOnComplete: 50, removeOnFail: 50 } },
+    )
+    .catch((e) => console.error("No se pudo programar la sincronización con Xtra:", e));
+  // Y una vez al arrancar (p. ej. después de un deploy), como mucho una por hora: no repite
+  // reportes que no cambiaron, así que cuesta ~27 consultas a Xtra.
+  const hour = new Date().toISOString().slice(0, 13);
+  void syncQueue
+    .add("xtra", {}, { jobId: `xtra-start-${hour}`, removeOnComplete: 50, removeOnFail: 50 })
+    .catch(() => {});
+  const sync = new Worker(
+    SYNC_QUEUE,
+    async () => {
+      const s = await syncXtra({ log: (m) => console.log(m) });
+      return `${s.matched} sucursales, ${s.written} reportes (${s.changed} cambios, ${s.nowAvailable} a "hay"), sin venta en línea: ${s.offlineStores.length}, fallaron: ${s.failedStores.length}`;
+    },
+    { connection: queueConnection(), concurrency: 1 },
+  );
+  sync.on("completed", (_job, result) => console.log(`✓ sync Xtra: ${result}`));
+  sync.on("failed", (_job, error) => {
+    console.error("✗ sync Xtra:", error.message);
+    reportJobFailure(SYNC_QUEUE, undefined, error);
+  });
+  workers.push(sync);
+} else {
+  // Apagada: que no quede una programación vieja en Redis.
+  void syncQueue.removeJobScheduler("xtra").catch(() => {});
+}
 
 // ── Fotos (solo si R2 está configurado) ──
 if (photosEnabled) {
@@ -80,6 +119,7 @@ process.on("unhandledRejection", (reason) => console.error("unhandledRejection:"
 async function shutdown() {
   clearInterval(timer);
   await Promise.all(workers.map((w) => w.close()));
+  await syncQueue.close();
   await db.$disconnect();
   await flushSentry();
   process.exit(0);
@@ -87,4 +127,6 @@ async function shutdown() {
 process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
-console.log(`▶ worker listo (${photosEnabled ? "alertas + fotos" : "alertas"})`);
+console.log(
+  `▶ worker listo (${photosEnabled ? "alertas + fotos" : "alertas"}${env.XTRA_SYNC === "1" ? " + sync Xtra" : ""})`,
+);

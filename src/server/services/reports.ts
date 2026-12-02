@@ -1,7 +1,5 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
-import type { Prisma } from "@/generated/prisma/client";
-import { computeAvailability, type AvailabilityEvent } from "@/lib/availability-rules";
 import type { Status } from "@/lib/status";
 import { db } from "@/server/db";
 import { enqueueAlerts, enqueuePhoto } from "@/server/queue";
@@ -9,6 +7,7 @@ import { limit, release } from "@/server/rate-limit";
 import { BUCKETS, deleteObject, headObject, photosEnabled } from "@/server/storage";
 import { PHOTO_WIDTHS } from "@/lib/photos";
 import type { CallSheetInput } from "@/lib/call-sheet";
+import { recomputeAvailability } from "@/server/availability-core";
 import { TAGS } from "./catalog";
 
 /** Límites contra abuso (PLAN.md → Reglas contra abuso). */
@@ -18,64 +17,7 @@ export const LIMITS = {
   confirmationsPerHour: 30,
 } as const;
 
-/** Solo cuentan los últimos 90 días para el estado actual. */
-const HISTORY_DAYS = 90;
-
-type Tx = Prisma.TransactionClient;
-
-/**
- * Recalcula el estado actual de (sucursal, medicamento) desde su historial reciente.
- * Va dentro de la misma transacción que el reporte o la confirmación.
- */
-export async function recomputeAvailability(tx: Tx, branchId: number, medicationId: number) {
-  // Dos reportes a la vez sobre el mismo par: el segundo espera y ve al primero.
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${branchId}::int, ${medicationId}::int)`;
-  const since = new Date(Date.now() - HISTORY_DAYS * 24 * 60 * 60 * 1000);
-  const reports = await tx.report.findMany({
-    where: { branchId, medicationId, hidden: false, createdAt: { gte: since } },
-    select: {
-      id: true,
-      userId: true,
-      status: true,
-      priceCents: true,
-      createdAt: true,
-      confirmations: { select: { userId: true, agrees: true, createdAt: true } },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
-
-  const events: AvailabilityEvent[] = reports.flatMap((r) => [
-    {
-      kind: "report" as const,
-      id: r.id,
-      userId: r.userId,
-      status: r.status,
-      priceCents: r.priceCents,
-      at: r.createdAt,
-    },
-    ...r.confirmations.map((c) => ({
-      kind: "confirmation" as const,
-      reportStatus: r.status,
-      userId: c.userId,
-      agrees: c.agrees,
-      at: c.createdAt,
-    })),
-  ]);
-
-  const next = computeAvailability(events);
-  const key = { branchId_medicationId: { branchId, medicationId } };
-  if (!next) {
-    await tx.availability.deleteMany({ where: { branchId, medicationId } });
-    return null;
-  }
-  await tx.availability.upsert({
-    where: key,
-    create: { branchId, medicationId, ...next },
-    update: next,
-  });
-  return next;
-}
+export { recomputeAvailability } from "@/server/availability-core";
 
 export type ReportInput = {
   medicationId: number;

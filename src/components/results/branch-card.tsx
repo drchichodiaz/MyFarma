@@ -56,7 +56,9 @@ export function BranchCard({
           />
           <span className="truncate">
             {b.confirmedAt
-              ? `Confirmado ${timeAgo(b.confirmedAt, now)}${b.confirmations ? ` · ${b.confirmations} ${b.confirmations === 1 ? "persona" : "personas"}` : ""}`
+              ? b.fromSite
+                ? `Según la tienda en línea · ${timeAgo(b.confirmedAt, now)}`
+                : `Confirmado ${timeAgo(b.confirmedAt, now)}${b.confirmations ? ` · ${b.confirmations} ${b.confirmations === 1 ? "persona" : "personas"}` : ""}`
               : "Nadie ha reportado esta sucursal"}
             {fresh === "aging" || fresh === "stale" ? " · puede haber cambiado" : ""}
           </span>

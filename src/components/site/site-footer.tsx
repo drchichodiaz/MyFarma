@@ -12,7 +12,7 @@ const COLUMNS = [
   ],
   [
     "De dónde salen los datos",
-    "Las farmacias, de fuentes públicas; los reportes, de pacientes. Antes de ir, llama para confirmar.",
+    "Las farmacias, de fuentes públicas; la existencia, de pacientes y de las tiendas en línea de las cadenas. Antes de ir, llama para confirmar.",
   ],
 ] as const;
 

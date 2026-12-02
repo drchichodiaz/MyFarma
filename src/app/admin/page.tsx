@@ -99,6 +99,7 @@ async function Reports({ searchParams }: { searchParams: PageProps<"/admin">["se
                     <div className="text-xs text-muted">
                       {timeAgo(r.createdAt, now)} ·{" "}
                       {r.source === "CALL" && <b className="text-brand">Llamada · </b>}
+                      {r.source === "SITE" && <b className="text-brand">Tienda en línea · </b>}
                       {r.userName ?? "Sin nombre"}{" "}
                       <span className="font-mono">{r.userEmail ?? "—"}</span>
                       {r.userBlocked && <b className="text-bad"> · bloqueado</b>} ·{" "}

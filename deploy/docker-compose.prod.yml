@@ -63,6 +63,8 @@ services:
       REDIS_URL: redis://redis:6379
       DB_POOL_MAX: "2"
       APP_INTERNAL_URL: http://app:3000
+      # Existencia por sucursal desde la tienda en línea de Super Xtra (07:00 y 15:00, y al arrancar).
+      XTRA_SYNC: "1"
     depends_on:
       db:
         condition: service_healthy

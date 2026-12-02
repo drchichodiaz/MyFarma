@@ -52,7 +52,7 @@ export type AdminReport = {
   photoWidth: number | null;
   photoHeight: number | null;
   userId: string | null;
-  source: "USER" | "CALL";
+  source: "USER" | "CALL" | "SITE";
   userName: string | null;
   userEmail: string | null;
   userBlocked: boolean;

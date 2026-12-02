@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Archivos locales de scripts y pruebas manuales (fuera de git).
+    ".cache/**",
   ]),
 ]);
 

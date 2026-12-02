@@ -21,6 +21,8 @@ export type NearbyBranch = {
   priceCents: number | null;
   confirmedAt: Date | null;
   confirmations: number;
+  /** El último dato lo publicó la tienda en línea de la cadena (no una persona). */
+  fromSite: boolean;
   meters: number;
 };
 
@@ -45,11 +47,13 @@ export async function getNearbyAvailability(
            c.name AS "chainName", c.color AS "chainColor",
            a.status, a.price_cents AS "priceCents", a.confirmed_at AS "confirmedAt",
            COALESCE(a.confirmations, 0)::int AS confirmations,
+           COALESCE(lr.source = 'SITE', false) AS "fromSite",
            ST_Distance(b.location, here.g)::float AS meters
     FROM branches b
     CROSS JOIN here
     JOIN chains c ON c.id = b.chain_id
     LEFT JOIN availability a ON a.branch_id = b.id AND a.medication_id = ${medicationId}
+    LEFT JOIN reports lr ON lr.id = a.last_report_id
     WHERE ST_DWithin(b.location, here.g, ${radiusM})
     ORDER BY meters
     LIMIT ${limit}`;
@@ -98,7 +102,7 @@ export async function getRecentReports(limit = 5): Promise<RecentReport[]> {
   cacheLife("seconds");
   cacheTag(TAGS.reports);
 
-  const rows = await db.$queryRaw<(RecentReport & { source: "USER" | "CALL" })[]>`
+  const rows = await db.$queryRaw<(RecentReport & { source: "USER" | "CALL" | "SITE" })[]>`
     SELECT r.id, u.name AS who, r.source, r.status, r.created_at AS "createdAt",
            m.slug AS "medSlug", m.active_ingredient AS "medName", m.strength,
            b.slug AS "branchSlug", b.name AS "branchName", c.name AS "chainName"
@@ -107,7 +111,8 @@ export async function getRecentReports(limit = 5): Promise<RecentReport[]> {
     JOIN branches b ON b.id = r.branch_id
     JOIN chains c ON c.id = b.chain_id
     LEFT JOIN users u ON u.id = r.user_id
-    WHERE NOT r.hidden
+    -- "En vivo" es actividad de personas: sin lo que publican las tiendas en línea.
+    WHERE NOT r.hidden AND r.source <> 'SITE'
     ORDER BY r.created_at DESC
     LIMIT ${limit}`;
   return rows.map(({ source, ...r }) => ({ ...r, who: reporterName(r.who, source) }));
@@ -229,6 +234,7 @@ export async function getBranchMedication(
               : null,
           photoPending: photoStatus === "PENDING",
           who: reporterName(user?.name, source),
+          fromSite: source === "SITE",
           agreed: confirmations.filter((c) => c.agrees).map((c) => publicName(c.user.name)),
           disagreed: confirmations.filter((c) => !c.agrees).map((c) => publicName(c.user.name)),
         }),

@@ -30,6 +30,7 @@ enum PhotoStatus {
 enum ReportSource {
   USER // un paciente desde /reportar
   CALL // el equipo llamó a la farmacia (carga rápida en /admin/carga)
+  SITE // lo publica la tienda en línea de la cadena (sincronización automática del worker)
 }
 
 /// Por dónde avisar una alerta.

@@ -93,7 +93,9 @@ async function BranchDetail({
         </div>
         <p className="mt-2 text-sm text-muted">
           {availability
-            ? `Confirmado ${timeAgo(availability.confirmedAt, now)} · ${availability.confirmations} ${availability.confirmations === 1 ? "persona" : "personas"}`
+            ? reports.find((r) => r.id === availability.lastReportId)?.fromSite
+              ? `Según la tienda en línea de la cadena · ${timeAgo(availability.confirmedAt, now)}`
+              : `Confirmado ${timeAgo(availability.confirmedAt, now)} · ${availability.confirmations} ${availability.confirmations === 1 ? "persona" : "personas"}`
             : "Todavía nadie ha reportado este medicamento en esta sucursal."}
         </p>
       </section>
