@@ -172,7 +172,7 @@ F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (últim
 2. **Pedir datos a las cadenas:** correo a FarmaValue (`clientes.pa@farmavalue.com`), y similares a Arrocha y Metro Plus, con la hoja de una página. FarmaValue tiene inventario por sucursal pero su API es privada y sus términos protegen el contenido: NO leerla sin permiso (el bloqueo de permisos lo frenó con razón)
 3. **Seguir El Javillo:** el WhatsApp del 2026-12-02 (lista de los 8 escasos) no tuvo respuesta. Siguiente: recordatorio corto con 2 medicamentos o llamar. Cuando respondan → cargar en `/admin/carga`
 4. **Código, cuando lo anterior esté en marcha:** ~~pin en `/admin`~~ (hecho: `/admin/sucursales`; falta revisar los puntos en producción); mapa propio (la lista ya va antes que el mapa en el celular); ~~más medicamentos que vende Xtra~~ (hecho el 2026-12-03: 11 más, catálogo de 26)
-5. **Lanzamiento** (`INDEXING=1`, `ROBOTS_TAG=all`) cuando haya usuarios reales
+5. ~~**Lanzamiento**~~ hecho el 2026-12-03 (indexación abierta y Search Console)
 
 **Pendiente del dueño del proyecto**
 
@@ -181,6 +181,7 @@ F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (últim
 - [ ] Publicar el mensaje en grupos de pacientes (cuando esté redactado)
 - [x] Volver a entrar con su Gmail para quedar como ADMIN (está en `ADMIN_EMAILS`) y probar `/admin`
 - [x] Revisar `/privacidad` y `/terminos` (revisados por el dueño el 2026-11-26)
+- [x] **Google Search Console:** `myfarma.net` agregado y sitemap enviado (2026-12-03)
 - [ ] Google Cloud → Desarrollo de la marca: `https://myfarma.net/privacidad` y `https://myfarma.net/terminos`
 - [ ] Hacer revisar `/privacidad` y `/terminos` con alguien que conozca la Ley 81 de 2019
 - [ ] Llamar a las farmacias de `D:/Workspace/LeadSeeker/farmacias_ciudad_panama.xlsx` y marcar "Llamada: confirmado" = sí (opcional mientras no haya tiempo)
@@ -219,7 +220,7 @@ F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (últim
 - [x] Etiqueta "Beta" en lugar de "Datos de ejemplo" y nuevo texto del pie
 - [x] Ubicación real: "Tu zona" en la barra pide la ubicación y la recuerda (cookie `myfarma-loc`, ~100 m, 30 días, solo en el navegador); resultados la leen en el servidor; "Olvidar ubicación"
 - [x] Teléfono de la ficha como enlace `tel:` ("Llamar")
-- [ ] Lanzamiento: `INDEXING=1` y `ROBOTS_TAG=all` en el `.env` del servidor cuando haya reportes reales
+- [x] Lanzamiento (2026-12-03): `INDEXING=1` y `ROBOTS_TAG=all` en el `.env` del servidor; robots.txt abierto y sitemap con 41 páginas. Search Console con el sitemap listo. Falta la revisión legal de `/privacidad` y `/terminos`
 
 **Para la próxima sesión (trucos del entorno)**
 
@@ -284,7 +285,7 @@ F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (últim
 - [x] `updateTag` de disponibilidad, resumen, reportes y "mis reportes": el cambio se ve al instante
 - [x] Límites con Redis: 10 reportes por hora por usuario; misma sucursal + medicamento cada 30 min
 - [x] Pantalla de éxito ("¡Gracias!") con confeti, como en el prototipo
-- [ ] El seed deja de crear reportes de ejemplo en producción (`SEED_DEMO=0`) cuando entren reportes reales
+- [x] El seed deja de crear reportes de ejemplo en producción (`SEED_DEMO=0`, fijo en el compose desde el 2026-11-26)
 
 **3. Confirmaciones** ✅
 
