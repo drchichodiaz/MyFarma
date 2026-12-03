@@ -6,7 +6,7 @@ import { enqueueAlerts, enqueuePhoto } from "@/server/queue";
 import { limit, release } from "@/server/rate-limit";
 import { BUCKETS, deleteObject, headObject, photosEnabled } from "@/server/storage";
 import { PHOTO_WIDTHS } from "@/lib/photos";
-import type { CallSheetInput } from "@/lib/call-sheet";
+import type { BranchCallInput, CallSheetInput } from "@/lib/call-sheet";
 import { recomputeAvailability } from "@/server/availability-core";
 import { TAGS } from "./catalog";
 
@@ -88,10 +88,59 @@ export async function createReport(userId: string, input: ReportInput): Promise<
   return { ok: true, reportId: report.id, medicationId: input.medicationId };
 }
 
+type CallRow = {
+  branchId: number;
+  medicationId: number;
+  status: Status;
+  priceCents: number | null;
+};
+
 /**
- * Carga rápida del equipo (llamada a la farmacia): varios reportes de un medicamento en una sola
- * transacción, sin límites por hora (solo ADMIN llega aquí). Salen en público como "MyFarma (llamada)".
+ * Reportes del equipo por llamada (`source = CALL`, salen como "MyFarma (llamada)"), en una sola
+ * transacción y sin límites por hora (solo ADMIN llega aquí). `calledBranchId` marca la
+ * sucursal como llamada hoy (lista de /admin/llamadas).
  */
+async function saveCallRows(adminId: string, rows: CallRow[], calledBranchId?: number) {
+  // Orden fijo de los candados para que dos cargas a la vez no se bloqueen entre sí.
+  const sorted = [...rows].sort(
+    (a, b) => a.branchId - b.branchId || a.medicationId - b.medicationId,
+  );
+  const withStock = await db.$transaction(
+    async (tx) => {
+      const alertIds: string[] = [];
+      for (const e of sorted) {
+        const r = await tx.report.create({
+          data: {
+            userId: adminId,
+            medicationId: e.medicationId,
+            branchId: e.branchId,
+            status: e.status,
+            priceCents: e.status === "OUT" ? null : e.priceCents,
+            source: "CALL",
+          },
+          select: { id: true },
+        });
+        const next = await recomputeAvailability(tx, e.branchId, e.medicationId);
+        if (next && next.status !== "OUT") alertIds.push(r.id);
+      }
+      if (calledBranchId) {
+        await tx.branch.update({
+          where: { id: calledBranchId },
+          data: { lastCalledAt: new Date() },
+        });
+      }
+      return alertIds;
+    },
+    { timeout: 30_000 },
+  );
+
+  for (const id of withStock) {
+    await enqueueAlerts(id).catch((e) => console.warn("enqueueAlerts:", e));
+  }
+  return { saved: sorted.length, alerts: withStock.length };
+}
+
+/** Carga rápida (/admin/carga): un medicamento en varias sucursales de una cadena. */
 export async function createCallReports(
   adminId: string,
   input: CallSheetInput,
@@ -104,35 +153,42 @@ export async function createCallReports(
   if (!med) return { ok: false, error: "Ese medicamento no existe." };
   if (found !== branchIds.length) return { ok: false, error: "Alguna sucursal ya no existe." };
 
-  // Orden fijo de los candados para que dos cargas a la vez no se bloqueen entre sí.
-  const entries = [...input.entries].sort((a, b) => a.branchId - b.branchId);
-  const withStock = await db.$transaction(
-    async (tx) => {
-      const alertIds: string[] = [];
-      for (const e of entries) {
-        const r = await tx.report.create({
-          data: {
-            userId: adminId,
-            medicationId: input.medicationId,
-            branchId: e.branchId,
-            status: e.status,
-            priceCents: e.status === "OUT" ? null : input.priceCents,
-            source: "CALL",
-          },
-          select: { id: true },
-        });
-        const next = await recomputeAvailability(tx, e.branchId, input.medicationId);
-        if (next && next.status !== "OUT") alertIds.push(r.id);
-      }
-      return alertIds;
-    },
-    { timeout: 30_000 },
+  const result = await saveCallRows(
+    adminId,
+    input.entries.map((e) => ({
+      branchId: e.branchId,
+      medicationId: input.medicationId,
+      status: e.status,
+      priceCents: input.priceCents,
+    })),
   );
+  return { ok: true, ...result };
+}
 
-  for (const id of withStock) {
-    await enqueueAlerts(id).catch((e) => console.warn("enqueueAlerts:", e));
-  }
-  return { ok: true, saved: entries.length, alerts: withStock.length };
+/** Llamada a una sucursal (/admin/llamadas): varios medicamentos de una vez. */
+export async function createBranchCallReports(
+  adminId: string,
+  input: BranchCallInput,
+): Promise<{ ok: true; saved: number; alerts: number } | { ok: false; error: string }> {
+  const medIds = input.entries.map((e) => e.medicationId);
+  const [branch, found] = await Promise.all([
+    db.branch.findUnique({ where: { id: input.branchId }, select: { id: true } }),
+    db.medication.count({ where: { id: { in: medIds } } }),
+  ]);
+  if (!branch) return { ok: false, error: "Esa sucursal no existe." };
+  if (found !== medIds.length) return { ok: false, error: "Algún medicamento ya no existe." };
+
+  const result = await saveCallRows(
+    adminId,
+    input.entries.map((e) => ({ branchId: input.branchId, ...e })),
+    input.branchId,
+  );
+  return { ok: true, ...result };
+}
+
+/** «No contestó» o «no quisieron decir»: pasa al final de la lista de llamadas. */
+export async function markBranchCalled(branchId: number) {
+  await db.branch.update({ where: { id: branchId }, data: { lastCalledAt: new Date() } });
 }
 
 export type ConfirmResult =

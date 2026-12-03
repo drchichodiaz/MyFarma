@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CssCheck } from "@/components/med/css-check";
+import { ShareButton } from "@/components/med/share-button";
 import { MedBox } from "@/components/med/med-box";
 import { BranchCard } from "@/components/results/branch-card";
 import { LocateButton } from "@/components/results/locate-button";
@@ -155,7 +156,10 @@ async function Results({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
               {med.scarceInCss && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-limeink px-3 py-1.5 text-lime">
+                <span
+                  title="Según Mi Farma Digital: la CSS tiene cobertura reducida de este medicamento"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-limeink px-3 py-1.5 text-lime"
+                >
                   <Icon name="alert" className="size-3.5" />
                   Escasez en la CSS
                 </span>
@@ -163,6 +167,12 @@ async function Results({
               {med.conditionName && (
                 <span className="rounded-full bg-white/50 px-3 py-1.5">{med.conditionName}</span>
               )}
+              <span className="ml-auto">
+                <ShareButton
+                  path={`/m/${med.slug}`}
+                  text={`¿Buscas ${med.activeIngredient} ${med.strength}? Mira en qué farmacias de Panamá hay y a qué precio:`}
+                />
+              </span>
             </div>
             <h1 className="mt-4 font-display text-[clamp(2.4rem,8vw,5.6rem)] leading-[.9] font-black tracking-[-0.045em] break-words">
               {med.activeIngredient}

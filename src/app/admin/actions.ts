@@ -10,8 +10,13 @@ import {
   setUserBlocked,
 } from "@/server/services/admin";
 import { TAGS } from "@/server/services/catalog";
-import { createCallReports, hidePhoto } from "@/server/services/reports";
-import { parseCallSheet, summarizeCall } from "@/lib/call-sheet";
+import {
+  createBranchCallReports,
+  createCallReports,
+  hidePhoto,
+  markBranchCalled,
+} from "@/server/services/reports";
+import { parseBranchCall, parseCallSheet, summarizeCall } from "@/lib/call-sheet";
 import { branchPoint } from "@/lib/geo";
 
 function refresh(medicationIds: number[], userId?: string | null) {
@@ -70,6 +75,38 @@ export async function saveCallSheetAction(
     message: `Guardados ${result.saved} reportes: ${summarizeCall(parsed.data.entries)}.${alerts}`,
     at: Date.now(),
   };
+}
+
+/**
+ * Lista de llamadas: guarda lo que dijo una sucursal y vuelve a la lista, que ya muestra la
+ * siguiente (la recién llamada pasa al final).
+ */
+export async function saveBranchCallAction(
+  _prev: CallSheetState,
+  form: FormData,
+): Promise<CallSheetState> {
+  const admin = await requireAdmin();
+  if (!admin) return { status: "error", message: "Solo un admin puede cargar reportes." };
+  const parsed = parseBranchCall(form.entries());
+  if (!parsed.ok) return { status: "error", message: parsed.error };
+
+  const result = await createBranchCallReports(admin.id, parsed.data);
+  if (!result.ok) return { status: "error", message: result.error };
+
+  refresh(
+    parsed.data.entries.map((e) => e.medicationId),
+    admin.id,
+  );
+  redirect(`/admin/llamadas?guardados=${result.saved}`);
+}
+
+/** «No contestó»: la sucursal pasa al final de la lista sin crear reportes. */
+export async function skipBranchCallAction(form: FormData) {
+  if (!(await requireAdmin())) return;
+  const branchId = Number(form.get("branchId"));
+  if (!Number.isInteger(branchId) || branchId <= 0) return;
+  await markBranchCalled(branchId);
+  redirect("/admin/llamadas?salto=1");
 }
 
 /**

@@ -211,6 +211,83 @@ export async function getCallSheet(chainId: number, medicationId: number) {
     ORDER BY b.name`;
 }
 
+export type CallQueueBranch = {
+  id: number;
+  name: string;
+  address: string;
+  phone: string;
+  chainName: string;
+  lastCalledAt: Date | null;
+};
+
+/** Cada cuánto se vuelve a llamar a una sucursal: después de esto su dato ya se considera viejo. */
+export const RECALL_DAYS = 14;
+
+/**
+ * Lista de llamadas (/admin/llamadas): las sucursales con teléfono que hace más tiempo nadie
+ * llama (las nunca llamadas primero), alternando cadenas para no llamar 10 veces a la misma.
+ * Más el progreso: cuántas se llamaron en los últimos RECALL_DAYS días.
+ */
+export async function getCallQueue(size = 10) {
+  await connection();
+  const [queue, [progress]] = await Promise.all([
+    db.$queryRaw<CallQueueBranch[]>`
+      SELECT b.id, b.name, b.address, b.phone, c.name AS "chainName",
+             b.last_called_at AS "lastCalledAt"
+      FROM branches b JOIN chains c ON c.id = b.chain_id
+      WHERE b.phone IS NOT NULL AND b.phone <> ''
+      ORDER BY b.last_called_at ASC NULLS FIRST,
+               row_number() OVER (PARTITION BY b.chain_id ORDER BY b.verified DESC, b.id),
+               b.id
+      LIMIT ${size}`,
+    db.$queryRaw<{ total: number; recent: number }[]>`
+      SELECT COUNT(*)::int AS total,
+             COUNT(*) FILTER (
+               WHERE last_called_at > now() - make_interval(days => ${RECALL_DAYS})
+             )::int AS recent
+      FROM branches WHERE phone IS NOT NULL AND phone <> ''`,
+  ]);
+  return { queue, progress };
+}
+
+export type BranchCallMed = {
+  id: number;
+  activeIngredient: string;
+  strength: string;
+  form: string;
+  scarceInCss: boolean;
+  status: Status | null;
+  priceCents: number | null;
+  confirmedAt: Date | null;
+};
+
+/** Una sucursal para llamar y todos los medicamentos con su estado ahí (los escasos primero). */
+export async function getBranchCall(branchId: number) {
+  await connection();
+  const [branch, meds] = await Promise.all([
+    db.branch.findUnique({
+      where: { id: branchId },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        phone: true,
+        hours: true,
+        lastCalledAt: true,
+        chain: { select: { name: true } },
+      },
+    }),
+    db.$queryRaw<BranchCallMed[]>`
+      SELECT m.id, m.active_ingredient AS "activeIngredient", m.strength, m.form,
+             m.scarce_in_css AS "scarceInCss", a.status, a.price_cents AS "priceCents",
+             a.confirmed_at AS "confirmedAt"
+      FROM medications m
+      LEFT JOIN availability a ON a.medication_id = m.id AND a.branch_id = ${branchId}
+      ORDER BY m.scarce_in_css DESC, m.active_ingredient, m.strength`,
+  ]);
+  return branch ? { branch, meds } : null;
+}
+
 export type PinBranch = {
   id: number;
   slug: string;

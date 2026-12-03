@@ -202,6 +202,8 @@ model Branch {
   /// Cuándo un admin revisó el punto en el mapa (/admin/sucursales). Si tiene valor,
   /// el seed ya no pisa lat/lng con lo del CSV.
   coordsCheckedAt DateTime?                             @map("coords_checked_at")
+  /// Última vez que el equipo llamó (con o sin respuesta): ordena /admin/llamadas.
+  lastCalledAt    DateTime?                             @map("last_called_at")
 
   chain        Chain          @relation(fields: [chainId], references: [id])
   availability Availability[]

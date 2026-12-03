@@ -41,7 +41,7 @@ export async function GET() {
       const notes = [
         m.form.toLowerCase(),
         m.requiresRx ? "con receta" : "sin receta",
-        m.scarceInCss && "suele escasear en la CSS",
+        m.scarceInCss && "con cobertura reducida en la CSS según Mi Farma Digital",
       ].filter(Boolean);
       lines.push(
         `- [¿Dónde hay ${m.activeIngredient} ${m.strength}?](${base}/m/${m.slug}): ${notes.join(", ")}.${use ? ` ${use}` : ""}`,
