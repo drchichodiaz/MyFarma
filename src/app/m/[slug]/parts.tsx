@@ -40,7 +40,8 @@ export function ResultsSkeleton() {
             <div key={i} className="skeleton h-44 rounded-[1.4rem]" />
           ))}
         </div>
-        <div className="skeleton order-1 aspect-[4/3] rounded-[2rem] lg:order-2" />
+        {/* En el celular el mapa empieza cerrado: una barra; en computadora, el mapa entero. */}
+        <div className="skeleton order-1 h-[6.75rem] rounded-[2rem] lg:order-2 lg:aspect-[4/3] lg:h-auto" />
       </div>
     </div>
   );

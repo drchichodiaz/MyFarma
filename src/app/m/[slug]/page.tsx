@@ -7,8 +7,8 @@ import { Suspense } from "react";
 import { CssCheck } from "@/components/med/css-check";
 import { MedBox } from "@/components/med/med-box";
 import { BranchCard } from "@/components/results/branch-card";
-import { LazyMap } from "@/components/results/lazy-map";
 import { LocateButton } from "@/components/results/locate-button";
+import { MapPanel } from "@/components/results/map-panel";
 import type { MapPoint } from "@/components/results/results-map";
 import { Icon } from "@/components/ui/icon";
 import { money, timeAgoShort } from "@/lib/format";
@@ -321,27 +321,31 @@ async function Results({
         </div>
 
         <div className="order-1 lg:sticky lg:top-28 lg:order-2">
-          <div className="overflow-hidden rounded-[2rem] bg-surface p-2 shadow-soft">
-            <div className="relative isolate aspect-[4/3] w-full overflow-hidden rounded-[1.6rem]">
-              <LazyMap points={points} center={[here.lat, here.lng]} medSlug={slug} />
-              <div className="absolute top-3 left-3 z-[500] flex flex-col items-start gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-extrabold shadow-soft">
-                  <Icon name="pin" className="size-3.5 text-brand" />
-                  Cerca de {here.label}
+          <MapPanel
+            points={points}
+            center={[here.lat, here.lng]}
+            medSlug={slug}
+            overlay={
+              <>
+                <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-extrabold shadow-soft">
+                  <Icon name="pin" className="size-3.5 shrink-0 text-brand" />
+                  <span className="truncate">Cerca de {here.label}</span>
                 </span>
                 <LocateButton usingDefault={here.isDefault} />
+              </>
+            }
+            legend={
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 pt-3 pb-1.5 text-xs font-semibold text-muted">
+                {(["AVAILABLE", "LOW", "OUT"] as const).map((s) => (
+                  <span key={s} className="inline-flex items-center gap-1.5">
+                    <span className={`size-2 rounded-full ${STATUS[s].dot}`} />
+                    {STATUS[s].label}
+                  </span>
+                ))}
+                <span className="ml-auto">Radio de 15 km</span>
               </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 pt-3 pb-1.5 text-xs font-semibold text-muted">
-              {(["AVAILABLE", "LOW", "OUT"] as const).map((s) => (
-                <span key={s} className="inline-flex items-center gap-1.5">
-                  <span className={`size-2 rounded-full ${STATUS[s].dot}`} />
-                  {STATUS[s].label}
-                </span>
-              ))}
-              <span className="ml-auto">Radio de 15 km</span>
-            </div>
-          </div>
+            }
+          />
           <p className="mt-3 flex items-start gap-2 text-xs text-muted">
             <Icon name="alert" className="size-4 shrink-0" />
             La existencia cambia durante el día. Llama a la sucursal antes de ir.
