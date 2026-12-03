@@ -181,24 +181,27 @@ model Chain {
 
 /// Sucursal de una cadena, con su ubicación.
 model Branch {
-  id       Int                                   @id @default(autoincrement())
-  slug     String                                @unique
-  chainId  Int                                   @map("chain_id")
+  id              Int                                   @id @default(autoincrement())
+  slug            String                                @unique
+  chainId         Int                                   @map("chain_id")
   /// Barrio o nombre corto ("Los Pueblos").
-  name     String
-  address  String
-  phone    String?
+  name            String
+  address         String
+  phone           String?
   /// Texto de horario legible ("Lun–Dom 7:00–22:00").
-  hours    String?
-  lat      Float
-  lng      Float
+  hours           String?
+  lat             Float
+  lng             Float
   /// geography(Point,4326) calculada por trigger desde lat/lng. Índice GIST.
-  location Unsupported("geography(Point,4326)")?
+  location        Unsupported("geography(Point,4326)")?
   /// false = dato de ejemplo o sin confirmar.
-  verified Boolean                               @default(false)
+  verified        Boolean                               @default(false)
   /// Place ID de Google Maps: lo único de Google que se puede guardar sin límite.
   /// Sirve para que "Cómo llegar" abra la ficha exacta.
-  placeId  String?                               @unique @map("place_id")
+  placeId         String?                               @unique @map("place_id")
+  /// Cuándo un admin revisó el punto en el mapa (/admin/sucursales). Si tiene valor,
+  /// el seed ya no pisa lat/lng con lo del CSV.
+  coordsCheckedAt DateTime?                             @map("coords_checked_at")
 
   chain        Chain          @relation(fields: [chainId], references: [id])
   availability Availability[]

@@ -8,6 +8,8 @@ export default defineConfig({
   testDir: "tests/e2e",
   timeout: 60_000,
   fullyParallel: false,
+  // En serie: comparten la base y el correo del admin (dos ingresos a la vez se cruzan los enlaces).
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   use: {

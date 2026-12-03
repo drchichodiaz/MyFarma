@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { distanceKm, radarPosition } from "@/lib/geo-math";
-import { formatLocationCookie, parseLocation, parseLocationCookie } from "@/lib/geo";
+import {
+  branchPoint,
+  formatLocationCookie,
+  parseLocation,
+  parseLocationCookie,
+  toPoint,
+} from "@/lib/geo";
 
 const viaEspana = { lat: 8.9897, lng: -79.5287 };
 
@@ -46,5 +52,20 @@ describe("ubicación (URL, cookie y Vía España)", () => {
     const value = formatLocationCookie({ lat: 8.99123, lng: -79.52187 });
     expect(value).toBe("8.991,-79.522");
     expect(parseLocationCookie(value)).toEqual({ lat: 8.991, lng: -79.522 });
+  });
+});
+
+describe("branchPoint / toPoint", () => {
+  it("una sucursal guarda el punto preciso (6 decimales)", () => {
+    expect(branchPoint("8.98912345", "-79.52871234")).toEqual({ lat: 8.989123, lng: -79.528712 });
+  });
+  it("una persona queda redondeada a ~100 m", () => {
+    expect(toPoint("8.98912345", "-79.52871234")).toEqual({ lat: 8.989, lng: -79.529 });
+  });
+  it("rechaza puntos fuera de Panamá, vacíos o que no son números", () => {
+    expect(branchPoint("40.7", "-74")).toBeNull();
+    expect(branchPoint("", "-79.5")).toBeNull();
+    expect(branchPoint("8.9", "abc")).toBeNull();
+    expect(branchPoint(null, undefined)).toBeNull();
   });
 });

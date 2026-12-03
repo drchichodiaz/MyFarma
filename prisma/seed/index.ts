@@ -133,23 +133,32 @@ async function seedBranches(dir: string) {
   const chainIds = new Map(
     (await db.chain.findMany({ select: { id: true, slug: true } })).map((c) => [c.slug, c.id]),
   );
+  // Las coordenadas que un admin corrigió en /admin/sucursales mandan sobre las del CSV.
+  const checked = new Set(
+    (
+      await db.branch.findMany({
+        where: { coordsCheckedAt: { not: null } },
+        select: { slug: true },
+      })
+    ).map((b) => b.slug),
+  );
   for (const b of branches) {
     const chainId = chainIds.get(b.chain);
     if (!chainId) throw new Error(`Cadena desconocida "${b.chain}" en ${b.slug}`);
+    const coords = checked.has(b.slug) ? {} : { lat: b.lat, lng: b.lng };
     const data = {
       chainId,
       name: b.name,
       address: b.address,
       phone: b.phone || null,
       hours: b.hours || null,
-      lat: b.lat,
-      lng: b.lng,
+      ...coords,
       verified: b.verified === "true",
       placeId: b.place_id || null,
     };
     await db.branch.upsert({
       where: { slug: b.slug },
-      create: { slug: b.slug, ...data },
+      create: { slug: b.slug, ...data, lat: b.lat, lng: b.lng },
       update: data,
     });
   }

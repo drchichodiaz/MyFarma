@@ -210,3 +210,54 @@ export async function getCallSheet(chainId: number, medicationId: number) {
     WHERE b.chain_id = ${chainId}
     ORDER BY b.name`;
 }
+
+export type PinBranch = {
+  id: number;
+  slug: string;
+  name: string;
+  address: string;
+  lat: number;
+  lng: number;
+  placeId: string | null;
+  coordsCheckedAt: Date | null;
+};
+
+/** Cadenas con cuántas sucursales tienen el punto revisado. Para /admin/sucursales. */
+export async function getPinChains() {
+  await connection();
+  return db.$queryRaw<{ id: number; name: string; total: number; checked: number }[]>`
+    SELECT c.id, c.name, COUNT(b.id)::int AS total, COUNT(b.coords_checked_at)::int AS checked
+    FROM chains c JOIN branches b ON b.chain_id = c.id
+    GROUP BY c.id ORDER BY c.name`;
+}
+
+/** Sucursales de una cadena con su punto actual; primero las que faltan por revisar. */
+export async function getPinBranches(chainId: number) {
+  await connection();
+  return db.branch.findMany({
+    where: { chainId },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      address: true,
+      lat: true,
+      lng: true,
+      placeId: true,
+      coordsCheckedAt: true,
+    },
+    orderBy: [{ coordsCheckedAt: { sort: "asc", nulls: "first" } }, { name: "asc" }],
+  }) satisfies Promise<PinBranch[]>;
+}
+
+/**
+ * Guarda el punto que marcó un admin y lo deja como revisado (el seed ya no lo pisa).
+ * El trigger de la tabla recalcula `location` desde lat/lng.
+ */
+export async function setBranchCoords(branchId: number, point: { lat: number; lng: number }) {
+  return db.branch.update({
+    where: { id: branchId },
+    data: { ...point, coordsCheckedAt: new Date() },
+    select: { id: true, chainId: true },
+  });
+}

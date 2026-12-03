@@ -14,10 +14,10 @@ export const LOCATION_COOKIE_MAX_AGE = 60 * 60 * 24 * 30;
 /** Límites aproximados de Panamá, para descartar coordenadas absurdas. */
 const BOUNDS = { minLat: 7, maxLat: 9.8, minLng: -83.1, maxLng: -77.1 };
 
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
+const roundTo = (n: number, decimals: number) => Math.round(n * 10 ** decimals) / 10 ** decimals;
 
-/** Coordenadas válidas dentro de Panamá, redondeadas a 3 decimales (~100 m), o null. */
-export function toPoint(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
+/** Coordenadas dentro de Panamá, redondeadas a `decimals`, o null si no son válidas. */
+function inPanama(lat: unknown, lng: unknown, decimals: number) {
   const la = Number(lat);
   const ln = Number(lng);
   const valid =
@@ -31,7 +31,17 @@ export function toPoint(lat: unknown, lng: unknown): { lat: number; lng: number 
     la <= BOUNDS.maxLat &&
     ln >= BOUNDS.minLng &&
     ln <= BOUNDS.maxLng;
-  return valid ? { lat: round3(la), lng: round3(ln) } : null;
+  return valid ? { lat: roundTo(la, decimals), lng: roundTo(ln, decimals) } : null;
+}
+
+/** Ubicación de una persona: dentro de Panamá y redondeada a 3 decimales (~100 m), o null. */
+export function toPoint(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
+  return inPanama(lat, lng, 3);
+}
+
+/** Punto de una sucursal (lo marca un admin): dentro de Panamá, 6 decimales (~10 cm), o null. */
+export function branchPoint(lat: unknown, lng: unknown): { lat: number; lng: number } | null {
+  return inPanama(lat, lng, 6);
 }
 
 /** Valor de la cookie de ubicación → punto, o null si falta o no es válido. */
@@ -43,7 +53,7 @@ export function parseLocationCookie(value: string | null | undefined) {
 
 /** Punto → valor de la cookie ("8.991,-79.521"). */
 export const formatLocationCookie = (p: { lat: number; lng: number }) =>
-  `${round3(p.lat)},${round3(p.lng)}`;
+  `${roundTo(p.lat, 3)},${roundTo(p.lng, 3)}`;
 
 /**
  * Ubicación para una búsqueda: lat/lng de la URL (un enlace compartido manda), si no la cookie

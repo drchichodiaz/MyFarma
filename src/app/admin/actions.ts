@@ -1,10 +1,18 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { requireAdmin, setReportHidden, setUserBlocked } from "@/server/services/admin";
+import { redirect } from "next/navigation";
+import {
+  getPinBranches,
+  requireAdmin,
+  setBranchCoords,
+  setReportHidden,
+  setUserBlocked,
+} from "@/server/services/admin";
 import { TAGS } from "@/server/services/catalog";
 import { createCallReports, hidePhoto } from "@/server/services/reports";
 import { parseCallSheet, summarizeCall } from "@/lib/call-sheet";
+import { branchPoint } from "@/lib/geo";
 
 function refresh(medicationIds: number[], userId?: string | null) {
   for (const id of new Set(medicationIds)) updateTag(TAGS.availability(id));
@@ -62,4 +70,25 @@ export async function saveCallSheetAction(
     message: `Guardados ${result.saved} reportes: ${summarizeCall(parsed.data.entries)}.${alerts}`,
     at: Date.now(),
   };
+}
+
+/**
+ * Guarda el punto de una sucursal (lo marcado en /admin/sucursales) y pasa a la siguiente
+ * de la cadena que falta revisar. Las distancias y el mapa de resultados se leen de la caché
+ * de disponibilidad, por eso se invalida toda.
+ */
+export async function setBranchCoordsAction(form: FormData) {
+  if (!(await requireAdmin())) return;
+  const branchId = Number(form.get("branchId"));
+  const point = branchPoint(form.get("lat"), form.get("lng"));
+  if (!Number.isInteger(branchId) || !point) return;
+
+  const { chainId } = await setBranchCoords(branchId, point);
+  updateTag(TAGS.catalog);
+  updateTag(TAGS.availabilityAll);
+
+  const next = (await getPinBranches(chainId)).find((b) => !b.coordsCheckedAt);
+  redirect(
+    `/admin/sucursales?cadena=${chainId}${next ? `&sucursal=${next.id}` : `&sucursal=${branchId}&listo=1`}`,
+  );
 }
