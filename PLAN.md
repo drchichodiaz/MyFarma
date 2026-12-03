@@ -164,14 +164,14 @@ La ubicación del usuario se obtiene con la geolocalización del navegador, con 
 
 F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (último deploy: `103a224`). **Sigue la F5.**
 
-**Situación (importa para priorizar):** el dueño tiene poco tiempo y no puede contar con su hermana como primera usuaria. Por eso la prioridad es **datos que no dependan de llamar** y **conseguir los primeros usuarios** fuera de la familia. Ya hay datos reales y diarios: la sincronización con Super Xtra (8 medicamentos, 17 sucursales, 07:00 y 15:00).
+**Situación (importa para priorizar):** el dueño tiene poco tiempo y no puede contar con su hermana como primera usuaria. Por eso la prioridad es **datos que no dependan de llamar** y **conseguir los primeros usuarios** fuera de la familia. Ya hay datos reales y diarios: la sincronización con Super Xtra (19 medicamentos, 17 sucursales, 07:00 y 15:00).
 
 **Orden sugerido para la próxima sesión**
 
 1. **Primeros usuarios:** redactar un mensaje para 2–3 grupos de pacientes en Panamá (Facebook/WhatsApp de artritis, diabetes, tiroides) mostrando lo que ya funciona (losartán, levotiroxina, metformina… en Xtra; enlace a la CSS). El dueño solo lo pega
 2. **Pedir datos a las cadenas:** correo a FarmaValue (`clientes.pa@farmavalue.com`), y similares a Arrocha y Metro Plus, con la hoja de una página. FarmaValue tiene inventario por sucursal pero su API es privada y sus términos protegen el contenido: NO leerla sin permiso (el bloqueo de permisos lo frenó con razón)
 3. **Seguir El Javillo:** el WhatsApp del 2026-12-02 (lista de los 8 escasos) no tuvo respuesta. Siguiente: recordatorio corto con 2 medicamentos o llamar. Cuando respondan → cargar en `/admin/carga`
-4. **Código, cuando lo anterior esté en marcha:** ~~pin en `/admin`~~ (hecho: `/admin/sucursales`; falta revisar los puntos en producción); mapa propio (la lista ya va antes que el mapa en el celular); más medicamentos del catálogo en `src/worker/xtra/skus.ts` si hace falta (`pnpm xtra:discover`)
+4. **Código, cuando lo anterior esté en marcha:** ~~pin en `/admin`~~ (hecho: `/admin/sucursales`; falta revisar los puntos en producción); mapa propio (la lista ya va antes que el mapa en el celular); ~~más medicamentos que vende Xtra~~ (hecho el 2026-12-03: 11 más, catálogo de 26)
 5. **Lanzamiento** (`INDEXING=1`, `ROBOTS_TAG=all`) cuando haya usuarios reales
 
 **Pendiente del dueño del proyecto**
@@ -190,7 +190,7 @@ F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (últim
 
 | Fuente                          | Estado                                                                                               |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Super Xtra / Xtra Farma         | ✅ Automática (APIs públicas de VTEX); 8 de 15 medicamentos; los escasos no están en su tienda       |
+| Super Xtra / Xtra Farma         | ✅ Automática (APIs públicas de VTEX); 19 de 26 medicamentos; los escasos no están en su tienda      |
 | CSS · Mi Farma Digital          | 🔗 Solo enlace en cada medicamento; datos pedidos formalmente (Blazor + Cloudflare, sin API pública) |
 | FarmaValue                      | ✋ API privada y términos que protegen el contenido: pedir los datos, no leerlos                     |
 | Arrocha, Metro Plus, El Javillo | ❌ Sin existencia en línea (tienda de belleza o vacía)                                               |
@@ -205,7 +205,8 @@ F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (últim
 - [x] Pin en `/admin/sucursales` para corregir coordenadas (~60 % de las sucursales no tienen punto en OSM y quedan con las de la hoja): por cadena, primero las sin revisar; se arrastra el punto, se hace clic en el mapa o se pegan las coordenadas de Google Maps; "Guardar y seguir" pasa a la siguiente. `branches.coords_checked_at` marca las revisadas y el seed ya no les pisa lat/lng con el CSV. Prueba: Playwright `branch-pins-flow`
 - [ ] Revisar en producción los puntos de las sucursales (dueño, cuando tenga un rato; empezar por las cadenas con existencia automática: Super Xtra)
 - [x] 227 sucursales de 12 cadenas en `branches.csv` (sin confirmar); lo de ejemplo pasó a `prisma/seed/data/demo/` y solo se carga en desarrollo y CI. En producción `SEED_DEMO=0` (fijo en el compose) borra sucursales, reportes y usuarios de ejemplo
-- [x] **Existencia automática desde Super Xtra** (2026-12-02): el worker lee la tienda en línea de Xtra (APIs públicas de VTEX: catálogo, puntos de retiro y simulación por sucursal) a las 07:00 y 15:00 y al arrancar (`XTRA_SYNC=1` en el compose). 21 de sus 27 tiendas emparejadas con nuestras sucursales (≤ 400 m); 8 de los 15 medicamentos (`src/worker/xtra/skus.ts`, revisado a mano con `pnpm xtra:discover`). Reportes con `source = SITE`, "Tienda en línea de la cadena"; solo escribe si cambió o tiene más de 20 h; avisa alertas al pasar a "hay". Sin precio = no se sabe; tienda sin ningún producto con existencia = sin venta en línea (no se reporta). Términos de Xtra revisados: no restringen; `robots.txt` lo permite
+- [x] **Existencia automática desde Super Xtra** (2026-12-02): el worker lee la tienda en línea de Xtra (APIs públicas de VTEX: catálogo, puntos de retiro y simulación por sucursal) a las 07:00 y 15:00 y al arrancar (`XTRA_SYNC=1` en el compose). 21 de sus 27 tiendas emparejadas con nuestras sucursales (≤ 400 m); 8 de los 15 medicamentos al inicio, 19 de 26 desde el 2026-12-03 (`src/worker/xtra/skus.ts`, revisado a mano con `pnpm xtra:discover`). Reportes con `source = SITE`, "Tienda en línea de la cadena"; solo escribe si cambió o tiene más de 20 h; avisa alertas al pasar a "hay". Sin precio = no se sabe; tienda sin ningún producto con existencia = sin venta en línea (no se reporta). Términos de Xtra revisados: no restringen; `robots.txt` lo permite
+- [x] Catálogo ampliado con crónicos que Xtra vende en línea (2026-12-03): atorvastatina 20 y 40 mg, rosuvastatina 10 y 20 mg, irbesartán 300 mg, atenolol 100 mg, furosemida 40 mg, clopidogrel 75 mg, glimepirida 2 mg, gabapentina 300 mg y omeprazol 20 mg; condiciones nuevas Colesterol, Dolor neuropático y Gastritis. Ninguno marcado como escaso en la CSS hasta confirmarlo (el dueño decide)
 - [ ] Más fuentes automáticas: FarmaValue (26 sucursales; su web tiene "inventario por sucursal", API privada sin mapear). Los escasos (metotrexato, hidroxicloroquina, leflunomida, insulina glargina, warfarina) no están en la tienda de Xtra: siguen dependiendo de llamadas o mensajes
 - [x] Enlace a **Mi Farma Digital** (plataforma oficial de la CSS, existencia por policlínica) en cada medicamento: "¿Lo retiras por la CSS?" (`src/components/med/css-check.tsx`, evento Umami `css`). No se leen sus datos: es una app Blazor detrás de Cloudflare, sin API pública ("Acceso técnico" es para funcionarios)
 - [ ] Solicitud formal a la CSS (Ley 6 de 2002) para reutilizar esos datos como datos abiertos: redactada el 2026-12-02 (documento "Solicitud a la CSS: datos de abastecimiento de medicamentos"); falta completar cédula y correo, firmar y entregarla

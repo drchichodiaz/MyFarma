@@ -102,7 +102,10 @@ export async function syncXtra({ dry = false, log = console.log } = {}): Promise
         orderBy: { createdAt: "desc" },
         select: { status: true, createdAt: true },
       });
-      line.push(`${med.slug.split("-")[0]}:${status === "AVAILABLE" ? "✓" : "✗"}`);
+      // "atorvastatina-20-mg-tabletas" → "atorvastatina-20": distingue las concentraciones.
+      line.push(
+        `${med.slug.split("-").slice(0, 2).join("-")}:${status === "AVAILABLE" ? "✓" : "✗"}`,
+      );
       if (!needsSiteReport(previous, status, now)) continue;
       writes.push({
         branchId: branch.id,

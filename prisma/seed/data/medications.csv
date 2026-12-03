@@ -14,3 +14,14 @@ amlodipino-5-mg-tabletas,Amlodipino,5 mg,Tabletas,Caja x 30,true,false,hipertens
 enalapril-20-mg-tabletas,Enalapril,20 mg,Tabletas,Caja x 30,true,false,hipertension,
 levotiroxina-100-mcg-tabletas,Levotiroxina,100 mcg,Tabletas,Caja x 50,true,true,tiroides,Eutirox|Synthroid
 warfarina-5-mg-tabletas,Warfarina,5 mg,Tabletas,Caja x 30,true,true,anticoagulacion,Coumadin
+atorvastatina-20-mg-tabletas,Atorvastatina,20 mg,Tabletas,Caja x 30,true,false,colesterol,Lipitor
+atorvastatina-40-mg-tabletas,Atorvastatina,40 mg,Tabletas,Caja x 30,true,false,colesterol,Lipitor
+rosuvastatina-10-mg-tabletas,Rosuvastatina,10 mg,Tabletas,Caja x 30,true,false,colesterol,Crestor
+rosuvastatina-20-mg-tabletas,Rosuvastatina,20 mg,Tabletas,Caja x 30,true,false,colesterol,Crestor
+irbesartan-300-mg-tabletas,Irbesartán,300 mg,Tabletas,Caja x 28,true,false,hipertension,Aprovel
+atenolol-100-mg-tabletas,Atenolol,100 mg,Tabletas,Caja x 30,true,false,hipertension,Tenormin
+furosemida-40-mg-tabletas,Furosemida,40 mg,Tabletas,Caja x 30,true,false,hipertension,Lasix
+clopidogrel-75-mg-tabletas,Clopidogrel,75 mg,Tabletas,Caja x 30,true,false,anticoagulacion,Plavix
+glimepirida-2-mg-tabletas,Glimepirida,2 mg,Tabletas,Caja x 30,true,false,diabetes,Amaryl
+gabapentina-300-mg-capsulas,Gabapentina,300 mg,Cápsulas,Caja x 30,true,false,dolor-neuropatico,Neurontin
+omeprazol-20-mg-capsulas,Omeprazol,20 mg,Cápsulas,Caja x 28,false,false,gastritis,Losec|Prilosec

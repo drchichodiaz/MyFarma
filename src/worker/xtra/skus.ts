@@ -1,6 +1,7 @@
 /**
  * Productos de la tienda en línea de Super Xtra que corresponden a cada medicamento del catálogo
- * (misma concentración y forma; sin combinaciones). Revisado a mano el 2026-12-02 a partir de
+ * (misma concentración y forma; sin combinaciones). Revisado a mano el 2026-12-02 (y el 2026-12-03
+ * los 11 medicamentos que se agregaron por estar en Xtra) a partir de
  * `pnpm xtra:discover`. Un medicamento "hay" en una sucursal si hay existencia de cualquiera de sus
  * productos.
  *
@@ -56,5 +57,90 @@ export const XTRA_SKUS: Record<string, string[]> = {
     "10573448", // Eutirox 100 mcg x 50 (en la web dice "100Mg")
     "10574601", // Synthroid 100 mcg x 30
     "10577414", // Synthroid 100 mcg (unidad)
+  ],
+  "atorvastatina-20-mg-tabletas": [
+    "10579628", // Calox Atorvastatina 20 mg (unidad)
+    "10572671", // Atorvastatina 20 mg x 30
+    "10572672", // Atorvastatina Calox 20 mg
+    "10572679", // Attor 20 mg
+    "10573925", // Lipitor 20 mg
+    "10580321", // Lipitor 20 mg (unidad)
+  ],
+  "atorvastatina-40-mg-tabletas": [
+    "10572674", // Atorvastatina MK 40 mg x 30
+    "10579643", // Calox Atorvastatina 40 mg (unidad)
+    "10572673", // Atorvastatina Calox 40 mg x 30
+  ],
+  "rosuvastatina-10-mg-tabletas": [
+    "10580257", // Rosuvastatina MK 10 mg (unidad)
+    "10574438", // Ru 10 mg x 30
+    "17371", // Rosuvastatina 10 mg x 28
+    "10574421", // Rosuvastatina 10 mg x 30
+    "10574424", // Rosuvastatina MK 10 mg x 28
+    "10574419", // Rosugras 10 mg x 30
+    "10579848", // Rosuvastatina La Santé 10 mg (unidad)
+    "10581778", // Rosuvastatina Normon 10 mg x 28
+    "10573154", // Crestor 10 mg x 30
+  ],
+  "rosuvastatina-20-mg-tabletas": [
+    "10580070", // Rosuvastatina 20 mg (unidad)
+    "10580258", // Rosuvastatina MK 20 mg (unidad)
+    "10574422", // Rosuvastatina Normon 20 mg (unidad)
+    "10574623", // Rosuvastatina 20 mg x 30
+    "10574439", // Ru 20 mg x 30
+    "10574425", // Rosuvastatina MK 20 mg x 28
+    "17372", // Rosuvastatina 20 mg x 28
+    "10579844", // Rosuvastatina La Santé 20 mg (unidad)
+    "10574619", // Rosumed 20 mg x 20
+    "10573155", // Crestor 20 mg
+  ],
+  "irbesartan-300-mg-tabletas": [
+    "10572978", // Irbesartán Cinfa 300 mg (unidad)
+    "10271", // Calox Irbesartán 300 mg x 14
+    "10581777", // Irbesartán Normon 300 mg x 28
+    "10580267", // Irbesartán 300 mg (unidad)
+    "10573767", // Irbesartán MK 300 mg x 14
+    "10573765", // Irbesartán Calox 300 mg (unidad)
+    "10581586", // Irbesartán Cinfa 300 mg x 28
+    "815", // Aprovel 300 mg x 14
+    "10581406", // Aprovel 300 mg x 14
+  ],
+  "atenolol-100-mg-tabletas": [
+    "10580063", // Atenolol 100 mg (unidad)
+    "10572977", // Atenolol Cinfa 100 mg (unidad)
+    "17345", // Calox Atenolol 100 mg x 30
+    "10572667", // Atenolol C 100
+    "10572668", // Atenolol Normon 100 mg x 30
+    "10581815", // Atenolol Raven 100 mg x 30
+    "10581746", // Atenolol Mintlab 100 mg x 20
+  ],
+  "furosemida-40-mg-tabletas": [
+    "10573572", // Furosemida Cinfa 40 mg
+    "10579671", // Furosemida Cinfa 40 mg (unidad)
+    "10573574", // Furosemida MK 40 mg x 50
+    "10573573", // Furosemida Kern Pharma 40 mg
+  ],
+  "clopidogrel-75-mg-tabletas": [
+    "10579872", // Degregan 75 mg (unidad)
+    "10581912", // Clopidogrel MK 75 mg x 30
+    "866", // Plavix 75 mg x 14
+    "10581856", // Plavix 75 mg x 14
+  ],
+  "glimepirida-2-mg-tabletas": [
+    "10573637", // Glimepirida Denk 2 mg x 30
+    "10579690", // Glimepirida Denk 2 mg (unidad)
+  ],
+  "gabapentina-300-mg-capsulas": [
+    "10580339", // Apo-Gabapentina 300 mg (unidad)
+    "10572619", // Apo-Gabapentina 300 mg x 30
+    "10573580", // Gabapentina Normon 300 mg x 90
+    "10580314", // Neurontin 300 mg (unidad)
+    "10574125", // Neurontin 300 mg x 30
+  ],
+  "omeprazol-20-mg-capsulas": [
+    "10574210", // Omeprazol 20 mg
+    "16616", // Calox Omeprazol 20 mg x 28
+    "17347", // Calox Omeprazol 20 mg x 28
+    "13098", // Calox Omeprazol 20 mg x 28
   ],
 };

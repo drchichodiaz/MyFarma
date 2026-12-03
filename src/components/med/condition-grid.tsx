@@ -7,7 +7,7 @@ import { getConditions } from "@/server/services/catalog";
 export async function ConditionGrid() {
   const conditions = await getConditions();
   return (
-    <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
+    <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
       {conditions.map((c, i) => (
         <Link
           key={c.slug}
@@ -32,8 +32,8 @@ export async function ConditionGrid() {
 
 export function ConditionGridSkeleton() {
   return (
-    <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
-      {Array.from({ length: 7 }, (_, i) => (
+    <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-5">
+      {Array.from({ length: 10 }, (_, i) => (
         <div key={i}>
           <div className="skeleton aspect-[4/3.6]" />
           <div className="skeleton mx-auto mt-2 h-4 w-24" />
