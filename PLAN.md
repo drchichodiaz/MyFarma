@@ -185,6 +185,8 @@ F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (últim
 - [ ] Google Cloud → Desarrollo de la marca: `https://myfarma.net/privacidad` y `https://myfarma.net/terminos`
 - [ ] Hacer revisar `/privacidad` y `/terminos` con alguien que conozca la Ley 81 de 2019
 - [ ] Llamar a las farmacias de `D:/Workspace/LeadSeeker/farmacias_ciudad_panama.xlsx` y marcar "Llamada: confirmado" = sí (opcional mientras no haya tiempo)
+- [x] Correo del dominio (2026-12-03): Cloudflare Email Routing recibe `hola@myfarma.net` (y el catch-all) y lo reenvía al Gmail del dueño; Gmail responde como `hola@` por el SMTP de Resend con una API key solo de envío
+- [ ] DMARC: TXT `_dmarc` = `v=DMARC1; p=none; rua=mailto:hola@myfarma.net` en Cloudflare
 - [ ] Opcional: cambiar la API key de Resend por una solo de envío limitada a `myfarma.net` (la actual tiene acceso completo)
 
 **Fuentes de existencia: qué se puede y qué no** (detalle en la checklist de abajo)
