@@ -21,25 +21,32 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             <h1 className="font-display text-3xl font-black tracking-tight">Moderación</h1>
           </div>
         </div>
-        <nav className="flex gap-1 rounded-full bg-surface2 p-1" aria-label="Moderación">
-          <Link href="/admin" className="rounded-full px-4 py-2 text-sm font-bold hover:bg-surface">
+        {/* En celular el menú se desplaza dentro de sí mismo: nunca ensancha la página. */}
+        <nav
+          className="flex max-w-full [scrollbar-width:none] gap-1 overflow-x-auto rounded-full bg-surface2 p-1"
+          aria-label="Moderación"
+        >
+          <Link
+            href="/admin"
+            className="shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap hover:bg-surface"
+          >
             Reportes
           </Link>
           <Link
             href="/admin/carga"
-            className="rounded-full px-4 py-2 text-sm font-bold hover:bg-surface"
+            className="shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap hover:bg-surface"
           >
             Carga rápida
           </Link>
           <Link
             href="/admin/sucursales"
-            className="rounded-full px-4 py-2 text-sm font-bold hover:bg-surface"
+            className="shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap hover:bg-surface"
           >
             Sucursales
           </Link>
           <Link
             href="/admin/usuarios"
-            className="rounded-full px-4 py-2 text-sm font-bold hover:bg-surface"
+            className="shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap hover:bg-surface"
           >
             Usuarios
           </Link>

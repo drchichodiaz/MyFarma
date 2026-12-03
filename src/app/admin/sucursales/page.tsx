@@ -72,7 +72,7 @@ async function BranchPins({
 
       {chain && branch ? (
         <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
-          <ul className="flex max-h-[40rem] flex-col gap-1 overflow-y-auto rounded-[2rem] bg-surface p-2 shadow-soft">
+          <ul className="order-2 flex flex-col gap-1 rounded-[2rem] bg-surface p-2 shadow-soft lg:order-1 lg:max-h-[40rem] lg:overflow-y-auto">
             {branches.map((b) => (
               <li key={b.id}>
                 <Link
@@ -92,7 +92,7 @@ async function BranchPins({
               </li>
             ))}
           </ul>
-          <div className="flex flex-col gap-3">
+          <div className="order-1 flex min-w-0 flex-col gap-3 lg:order-2">
             {sp.listo && (
               <p className="rounded-2xl bg-ok/15 p-4 text-sm font-semibold text-ok" role="status">
                 Listo: todas las sucursales de {chain.name} están revisadas.
