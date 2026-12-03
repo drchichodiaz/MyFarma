@@ -7,7 +7,9 @@ www.{$DOMAIN} {
 }
 
 {$DOMAIN} {
-	encode zstd gzip
+	# /tiles se sirve tal cual: PMTiles pide rangos de bytes y comprimirlos los rompe.
+	@compress not path /tiles/*
+	encode @compress zstd gzip
 
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
@@ -25,6 +27,13 @@ www.{$DOMAIN} {
 	# Archivos de Next con hash en el nombre: caché de un año en navegador y CDN.
 	@static path /_next/static/*
 	header @static Cache-Control "public, max-age=31536000, immutable"
+
+	# Mapa propio de Panamá (PMTiles). El nombre del archivo lleva la fecha: caché de un año.
+	handle /tiles/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		root * /srv
+		file_server
+	}
 
 	reverse_proxy app:3000 {
 		health_uri /api/health

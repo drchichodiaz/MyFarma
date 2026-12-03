@@ -1,40 +1,10 @@
 "use client";
 
-import "leaflet/dist/leaflet.css";
-import L from "leaflet";
-import { useEffect, useMemo, useRef } from "react";
-import { MapContainer, Marker, TileLayer, ZoomControl, useMap, useMapEvents } from "react-leaflet";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { useEffect, useRef } from "react";
+import { createMap, maplibregl, markerElement } from "@/components/map/maplibre";
 
 type Point = { lat: number; lng: number };
-
-const targetIcon = L.divIcon({
-  className: "mf-pin",
-  html: '<span class="mf-target"></span>',
-  iconSize: [0, 0],
-});
-
-const originalIcon = L.divIcon({
-  className: "mf-pin",
-  html: '<span class="mf-target mf-target-old"></span>',
-  iconSize: [0, 0],
-});
-
-/** Un clic en el mapa mueve el punto ahí. */
-function ClickToMove({ onMove }: { onMove: (p: Point) => void }) {
-  useMapEvents({ click: (e) => onMove({ lat: e.latlng.lat, lng: e.latlng.lng }) });
-  return null;
-}
-
-/** Si el punto sale de la vista (lo pegaron a mano), el mapa lo sigue. */
-function Follow({ point }: { point: Point }) {
-  const map = useMap();
-  useEffect(() => {
-    if (!map.getBounds().pad(-0.1).contains([point.lat, point.lng])) {
-      map.panTo([point.lat, point.lng]);
-    }
-  }, [map, point]);
-  return null;
-}
 
 /**
  * Mapa del editor de puntos: el marcador se arrastra o se mueve con un clic.
@@ -49,52 +19,61 @@ export default function PinMap({
   point: Point;
   onMove: (p: Point) => void;
 }) {
-  const markerRef = useRef<L.Marker>(null);
-  const handlers = useMemo(
-    () => ({
-      dragend: () => {
-        const m = markerRef.current;
-        if (m) onMove(m.getLatLng());
-      },
-    }),
-    [onMove],
-  );
-  const moved = original.lat !== point.lat || original.lng !== point.lng;
+  const ref = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const targetRef = useRef<maplibregl.Marker | null>(null);
+  const oldRef = useRef<HTMLElement | null>(null);
+  const onMoveRef = useRef(onMove);
+  useEffect(() => {
+    onMoveRef.current = onMove;
+  }, [onMove]);
 
-  return (
-    <MapContainer
-      center={[original.lat, original.lng]}
-      zoom={18}
-      maxZoom={19}
-      scrollWheelZoom
-      zoomControl={false}
-      className="size-full"
-    >
-      <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        maxZoom={19}
-      />
-      <ZoomControl position="bottomright" />
-      {moved && (
-        <Marker
-          position={[original.lat, original.lng]}
-          icon={originalIcon}
-          interactive={false}
-          keyboard={false}
-        />
-      )}
-      <Marker
-        ref={markerRef}
-        position={[point.lat, point.lng]}
-        icon={targetIcon}
-        draggable
-        autoPan
-        eventHandlers={handlers}
-        title="Arrástrame a la puerta de la farmacia"
-      />
-      <ClickToMove onMove={onMove} />
-      <Follow point={point} />
-    </MapContainer>
-  );
+  // El editor se monta de nuevo por sucursal (key), así que `original` no cambia aquí.
+  useEffect(() => {
+    const at: [number, number] = [original.lng, original.lat];
+    const map = createMap({ container: ref.current!, center: at, zoom: 18 });
+
+    const old = markerElement('<span class="mf-target mf-target-old"></span>');
+    old.style.pointerEvents = "none";
+    old.hidden = true;
+    new maplibregl.Marker({ element: old }).setLngLat(at).addTo(map);
+
+    const el = markerElement('<span class="mf-target"></span>');
+    el.title = "Arrástrame a la puerta de la farmacia";
+    const target = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(at).addTo(map);
+    target.on("dragend", () => {
+      const { lat, lng } = target.getLngLat();
+      onMoveRef.current({ lat, lng });
+    });
+    map.on("click", (e: maplibregl.MapMouseEvent) =>
+      onMoveRef.current({ lat: e.lngLat.lat, lng: e.lngLat.lng }),
+    );
+
+    mapRef.current = map;
+    targetRef.current = target;
+    oldRef.current = old;
+    return () => map.remove();
+  }, [original.lat, original.lng]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    targetRef.current?.setLngLat([point.lng, point.lat]);
+    if (oldRef.current) {
+      oldRef.current.hidden = original.lat === point.lat && original.lng === point.lng;
+    }
+    // Si el punto sale de la vista (lo pegaron a mano), el mapa lo sigue.
+    if (map) {
+      const b = map.getBounds();
+      const padLng = (b.getEast() - b.getWest()) * 0.1;
+      const padLat = (b.getNorth() - b.getSouth()) * 0.1;
+      const inside =
+        point.lng > b.getWest() + padLng &&
+        point.lng < b.getEast() - padLng &&
+        point.lat > b.getSouth() + padLat &&
+        point.lat < b.getNorth() - padLat;
+      if (!inside) map.panTo([point.lng, point.lat]);
+    }
+  }, [point, original.lat, original.lng]);
+
+  return <div ref={ref} className="size-full" />;
 }

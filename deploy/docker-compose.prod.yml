@@ -26,6 +26,7 @@ services:
       ROBOTS_TAG: ${ROBOTS_TAG:-noindex, nofollow}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./tiles:/srv/tiles:ro # mapa de Panamá (PMTiles), se sube a mano
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

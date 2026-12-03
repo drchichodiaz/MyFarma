@@ -22,7 +22,7 @@
 | DB                  | PostgreSQL + PostGIS (imagen `postgis/postgis`)                                                                      |
 | ORM                 | Prisma (columnas geográficas con `Unsupported("geography(Point,4326)")` y consultas espaciales con `$queryRaw`)      |
 | Auth                | Auth.js (NextAuth) + Prisma Adapter. Proveedores: Google y Email (nodemailer, mismo SMTP de ShedulerApp)             |
-| Mapa                | Leaflet + react-leaflet, teselas de OpenStreetMap (o CARTO/MapTiler si crece el tráfico)                             |
+| Mapa                | MapLibre + mapa propio de Panamá en PMTiles (Protomaps), servido por Caddy en `/tiles`                               |
 | Validación          | Zod (entradas de API y formularios)                                                                                  |
 | Fotos               | Cloudflare R2 (subida directa con URL firmada) + `sharp` en el worker para quitar EXIF y generar variantes AVIF/WebP |
 | CDN / borde         | Cloudflare en modo proxy delante del droplet: caché de estáticos, Brotli, HTTP/3, WAF                                |
@@ -216,7 +216,8 @@ F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (últim
 - [ ] FarmaValue: su API es privada y sus términos protegen el contenido del sitio → no se lee; pedirles los datos (clientes.pa@farmavalue.com)
 - [x] Páginas para Google (2026-12-03): URL canónica en medicamento, sucursal y condición (los filtros y la ubicación no duplican páginas); JSON-LD `Drug` + `BreadcrumbList` en cada medicamento, `Pharmacy` en cada sucursal y `WebSite` en el inicio (`src/components/site/json-ld.tsx`); sección «Sobre …» con para qué se usa (`src/lib/med-uses.ts`, un test exige texto para cada principio activo del CSV), receta, presentación, otros nombres y enlaces a los otros medicamentos de la misma condición; descripción propia en cada condición. Textos médicos generales: **el dueño debe revisarlos**
 - [x] `/llms.txt` (2026-12-03): qué es MyFarma, de dónde salen los datos y los medicamentos por condición con su enlace, para asistentes de IA (`src/app/llms.txt/route.ts`). Bing Webmaster Tools importado desde Search Console (2026-12-03; ChatGPT busca con el índice de Bing). Falta del dueño: revisar en Cloudflare que no estén bloqueados los bots de IA
-- [ ] Mapa propio (PMTiles en R2) para no depender de las teselas de OpenStreetMap
+- [x] Mapa propio para no depender de las teselas de OpenStreetMap: MapLibre + `@protomaps/basemaps` (claro/oscuro según el sistema, nombres en español, sin íconos de POI), grupos con `supercluster`, tipografías latinas en `public/map/fonts`. El archivo de Panamá vive en el servidor (`/opt/myfarma/tiles`, montado en Caddy, sin compresión porque PMTiles pide rangos); localmente en `public/tiles/` (fuera de git) o con `NEXT_PUBLIC_MAP_TILES` apuntando a un build de Protomaps
+  - Regenerarlo: `pmtiles extract https://build.protomaps.com/<AAAAMMDD>.pmtiles panama-AAAA-MM.pmtiles --bbox=-83.1,7.0,-77.1,9.8 --maxzoom=15`, subirlo a `/opt/myfarma/tiles/` y cambiar `TILES_PATH` en `src/components/map/maplibre.ts` (el nombre nuevo invalida la caché de un año)
 - [x] Umami Cloud (sin cookies, sin query string, respeta «No rastrear»): visitas + eventos reporte, alerta, ubicacion, como-llegar, llamar, busqueda-sin-resultado. ID del sitio = variable `UMAMI_WEBSITE_ID` del repo. Web Vitals reales: los mide Sentry (10 % de las visitas)
 - [x] Sentry (org `adrian-diaz`, proyecto `myfarma`): web, navegador y worker, sin datos personales (`src/lib/sentry-scrub.ts`). DSN, org y proyecto son variables del repo; `SENTRY_AUTH_TOKEN` (secret) sube los source maps en cada build de la imagen
 - [x] Lighthouse CI en el job e2e (`lighthouserc.json`): error si baja accesibilidad o buenas prácticas de 0.95, CLS > 0.1 o el JS pasa de 1 MB; rendimiento: inicio ≥ 0.7 y resultados ≥ 0.6 (error), ficha ≥ 0.8 (aviso); TBT ≤ 300 ms en las tres. El CI varía mucho entre corridas (inicio dio 0.75, 0.98 y 0.78 seguidas): los límites frenan regresiones grandes, no ruido. Accesibilidad en 100 (contraste de ok/warn/bad/muted, aria en filtros, `<dl>` de la ficha). Sentry del navegador se carga diferido: +3 KB gzip en la carga inicial en vez de +67 KB
@@ -332,7 +333,7 @@ Dos buckets: `myfarma-uploads` (privado, originales, se borran solos al día) y 
 - [x] "Borrar mi cuenta" en `/cuenta`: borra cuenta, alertas, avisos y confirmaciones; los reportes quedan como «Paciente»
 - [x] 404 reales: `src/proxy.ts` responde 404 a medicamentos, sucursales y condiciones que no existen (con Cache Components la página ya no puede cambiar el estado una vez que empieza a enviarse)
 - [x] SEO listo pero apagado: `robots.ts` y `sitemap.ts` se abren con `INDEXING=1`; el `X-Robots-Tag` de Caddy sale de `ROBOTS_TAG`. Vistas previas (OpenGraph) con la marca para la portada y cada medicamento
-- [x] Marcadores agrupados en el mapa (`leaflet.markercluster`; el grupo es verde si alguna sucursal tiene existencia)
+- [x] Marcadores agrupados en el mapa (hoy `supercluster`; el grupo es verde si alguna sucursal tiene existencia)
 - [x] Errores: `error.tsx` (con "sin conexión"), `global-error.tsx` y el buscador distingue "sin red" de "sin resultados"
 - [x] Modo oscuro revisado en todas las pantallas; el mapa se oscurece con un filtro
 - [x] Logs de Docker con rotación (3 × 10 MB por servicio), como dice la política de privacidad

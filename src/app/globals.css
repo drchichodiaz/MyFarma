@@ -386,14 +386,31 @@ input[type="range"] {
   background: rgb(0 0 0 / 0.16);
 }
 
-/* ---------- mapa (Leaflet) ---------- */
-.leaflet-container {
+/* ---------- mapa (MapLibre + PMTiles propios) ---------- */
+.maplibregl-map {
   font-family: inherit;
   background: rgb(var(--surface2));
 }
+/* marcador de tamaño cero: el contenido se dibuja desplazado desde la coordenada */
 .mf-pin {
+  display: block;
+  width: 0;
+  height: 0;
+  padding: 0;
   background: none;
   border: none;
+  cursor: pointer;
+  outline: none;
+}
+.mf-pin > .mf-pin-body,
+.mf-pin > .mf-cluster {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.mf-pin:focus-visible > * {
+  outline: 2px solid rgb(var(--brand));
+  outline-offset: 2px;
 }
 .mf-pin-body {
   display: inline-flex;
@@ -454,14 +471,7 @@ input[type="range"] {
   box-shadow: none;
   cursor: default;
 }
-/* mapa en modo oscuro: las teselas de OSM son claras, se oscurecen con un filtro */
-@media (prefers-color-scheme: dark) {
-  .leaflet-tile-pane {
-    filter: invert(1) hue-rotate(200deg) saturate(0.35) brightness(0.85) contrast(0.9);
-  }
-}
-
-/* grupo de sucursales cercanas (leaflet.markercluster) */
+/* grupo de sucursales cercanas (supercluster) */
 .mf-cluster {
   display: grid;
   place-items: center;
@@ -489,6 +499,7 @@ input[type="range"] {
 }
 
 .mf-me {
+  display: block;
   width: 18px;
   height: 18px;
   border-radius: 999px;

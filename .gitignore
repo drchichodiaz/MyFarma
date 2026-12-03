@@ -66,3 +66,7 @@ next-env.d.ts
 
 # Lighthouse CI
 /.lighthouseci
+
+# mapa de Panamá (PMTiles): se genera con `pmtiles extract`, no va en git
+/public/tiles/
+/public/map/maplibre-gl-worker.mjs

@@ -1,11 +1,10 @@
 "use client";
 
-import "leaflet/dist/leaflet.css";
-import L from "leaflet";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo } from "react";
-import { MapContainer, Marker, TileLayer, Tooltip, ZoomControl, useMap } from "react-leaflet";
-import "leaflet.markercluster/dist/MarkerCluster.css";
+import { useEffect, useRef } from "react";
+import Supercluster from "supercluster";
+import { createMap, maplibregl, markerElement } from "@/components/map/maplibre";
 import type { Status } from "@/lib/status";
 
 export type MapPoint = {
@@ -18,88 +17,27 @@ export type MapPoint = {
   label: string;
 };
 
-function pinIcon(p: MapPoint) {
-  const kind = p.status ?? "NONE";
-  return L.divIcon({
-    className: "mf-pin",
-    html: `<span class="mf-pin-body mf-pin-${kind}">${p.label}</span>`,
-    iconSize: [0, 0],
-  });
-}
+type Props = { i: number; on: boolean };
+type Cluster = { any: boolean };
 
-const meIcon = L.divIcon({
-  className: "mf-pin",
-  html: '<span class="mf-me pulse"></span>',
-  iconSize: [18, 18],
-});
+function pinElement(p: MapPoint, onOpen: () => void) {
+  const el = markerElement("", "button");
+  el.title = `${p.chainName} ${p.name}`;
+  const body = document.createElement("span");
+  body.className = `mf-pin-body mf-pin-${p.status ?? "NONE"}`;
+  body.textContent = p.label;
+  el.append(body);
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onOpen();
+  });
+  return el;
+}
 
 /**
- * Sucursales agrupadas cuando están muy juntas (con datos reales serán cientos).
- * El grupo es verde si alguna tiene existencia. leaflet.markercluster usa `L` global,
- * por eso se carga aquí, después de exponerlo.
+ * Mapa de resultados: sucursales agrupadas cuando están muy juntas (supercluster, recalculado al
+ * mover el mapa). El grupo es verde si alguna tiene existencia; un clic acerca el mapa.
  */
-function ClusteredPins({
-  points,
-  icons,
-  onOpen,
-}: {
-  points: MapPoint[];
-  icons: L.DivIcon[];
-  onOpen: (slug: string) => void;
-}) {
-  const map = useMap();
-  useEffect(() => {
-    let group: L.MarkerClusterGroup | null = null;
-    let cancelled = false;
-    (window as unknown as { L: typeof L }).L = L;
-    void import("leaflet.markercluster").then(() => {
-      if (cancelled) return;
-      group = L.markerClusterGroup({
-        showCoverageOnHover: false,
-        maxClusterRadius: 44,
-        spiderfyOnMaxZoom: true,
-        iconCreateFunction: (cluster) => {
-          const children = cluster.getAllChildMarkers();
-          const any = children.some((m) => (m.options as { available?: boolean }).available);
-          return L.divIcon({
-            className: "mf-pin",
-            html: `<span class="mf-cluster ${any ? "mf-cluster-on" : ""}">${children.length}</span>`,
-            iconSize: [0, 0],
-          });
-        },
-      });
-      points.forEach((p, i) => {
-        const marker = L.marker([p.lat, p.lng], {
-          icon: icons[i],
-          title: `${p.chainName} ${p.name}`,
-          available: p.status === "AVAILABLE" || p.status === "LOW",
-        } as L.MarkerOptions);
-        marker.on("click", () => onOpen(p.slug));
-        group!.addLayer(marker);
-      });
-      map.addLayer(group);
-    });
-    return () => {
-      cancelled = true;
-      if (group) map.removeLayer(group);
-    };
-  }, [map, points, icons, onOpen]);
-  return null;
-}
-
-/** Ajusta el encuadre para que se vean todas las sucursales y el usuario. */
-function FitBounds({ points, center }: { points: MapPoint[]; center: [number, number] }) {
-  const map = useMap();
-  useEffect(() => {
-    const bounds = L.latLngBounds([
-      center,
-      ...points.map((p) => [p.lat, p.lng] as [number, number]),
-    ]);
-    map.fitBounds(bounds, { padding: [48, 48], maxZoom: 15 });
-  }, [map, points, center]);
-  return null;
-}
-
 export default function ResultsMap({
   points,
   center,
@@ -109,35 +47,88 @@ export default function ResultsMap({
   center: [number, number];
   medSlug: string;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
   const router = useRouter();
-  const icons = useMemo(() => points.map(pinIcon), [points]);
-  const open = useCallback(
-    (slug: string) => router.push(`/m/${medSlug}/${slug}`),
-    [router, medSlug],
-  );
-  return (
-    <MapContainer
-      center={center}
-      zoom={13}
-      scrollWheelZoom={false}
-      zoomControl={false}
-      className="size-full"
-      attributionControl
-    >
-      {/* Teselas de OpenStreetMap para el MVP. En producción: mapa de Panamá en PMTiles desde R2 (PLAN.md). */}
-      <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        maxZoom={19}
-      />
-      <ZoomControl position="bottomright" />
-      <Marker position={center} icon={meIcon} keyboard={false}>
-        <Tooltip direction="top" offset={[0, -12]}>
-          Tú
-        </Tooltip>
-      </Marker>
-      <ClusteredPins points={points} icons={icons} onOpen={open} />
-      <FitBounds points={points} center={center} />
-    </MapContainer>
-  );
+  const routerRef = useRef(router);
+  useEffect(() => {
+    routerRef.current = router;
+  }, [router]);
+
+  useEffect(() => {
+    const bounds = new maplibregl.LngLatBounds([center[1], center[0]], [center[1], center[0]]);
+    for (const p of points) bounds.extend([p.lng, p.lat]);
+    const map = createMap({
+      container: ref.current!,
+      bounds,
+      fitBoundsOptions: { padding: 48, maxZoom: 15 },
+      scrollZoom: false,
+    });
+
+    const me = markerElement('<span class="mf-me pulse"></span>');
+    me.title = "Tú";
+    me.style.cssText = "width:18px;height:18px";
+    new maplibregl.Marker({ element: me }).setLngLat([center[1], center[0]]).addTo(map);
+
+    const index = new Supercluster<Props, Cluster>({
+      radius: 44,
+      maxZoom: 16,
+      map: (props) => ({ any: props.on }),
+      reduce: (acc, props) => {
+        acc.any = acc.any || props.any;
+      },
+    });
+    index.load(
+      points.map((p, i) => ({
+        type: "Feature" as const,
+        geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
+        properties: { i, on: p.status === "AVAILABLE" || p.status === "LOW" },
+      })),
+    );
+
+    const shown = new Map<string, maplibregl.Marker>();
+    const render = () => {
+      const b = map.getBounds();
+      const features = index.getClusters(
+        [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
+        Math.round(map.getZoom()),
+      );
+      const keep = new Set<string>();
+      for (const f of features) {
+        const [lng, lat] = f.geometry.coordinates;
+        const props = f.properties;
+        const key = "cluster" in props ? `c${props.cluster_id}` : `p${props.i}`;
+        keep.add(key);
+        if (shown.has(key)) continue;
+        let el: HTMLElement;
+        if ("cluster" in props) {
+          const id = props.cluster_id;
+          el = markerElement(
+            `<span class="mf-cluster ${props.any ? "mf-cluster-on" : ""}">${props.point_count}</span>`,
+            "button",
+          );
+          el.title = `${props.point_count} sucursales: acercar`;
+          el.addEventListener("click", (e) => {
+            e.stopPropagation();
+            map.easeTo({ center: [lng, lat], zoom: index.getClusterExpansionZoom(id) });
+          });
+        } else {
+          const p = points[props.i];
+          el = pinElement(p, () => routerRef.current.push(`/m/${medSlug}/${p.slug}`));
+        }
+        shown.set(key, new maplibregl.Marker({ element: el }).setLngLat([lng, lat]).addTo(map));
+      }
+      for (const [key, marker] of shown) {
+        if (!keep.has(key)) {
+          marker.remove();
+          shown.delete(key);
+        }
+      }
+    };
+    render();
+    map.on("moveend", render);
+
+    return () => map.remove();
+  }, [points, center, medSlug]);
+
+  return <div ref={ref} className="size-full" />;
 }
