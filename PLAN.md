@@ -160,27 +160,41 @@ La ubicación del usuario se obtiene con la geolocalización del navegador, con 
 | ⏭️     | **F5 · Beta y lanzamiento**  | Mapa propio (PMTiles en R2), Umami, Sentry, Lighthouse CI, sucursales reales verificadas                                               | En línea con un grupo pequeño de pacientes (tu hermana primero)                                    |
 | ⏳     | **Después**                  | Bot de WhatsApp (reutiliza `server/services`), lectura de webs de farmacias, acuerdos con cadenas                                      | —                                                                                                  |
 
-## Dónde quedamos (2026-11-27)
+## Dónde quedamos (2026-12-02)
 
-F0 a F4 en producción. La F5 va por la mitad, todo lo hecho ya está en producción (último deploy: `c7be452`). **Sigue la F5.**
+F0 a F4 en producción. La F5 avanza; todo lo hecho está en producción (último deploy: `103a224`). **Sigue la F5.**
+
+**Situación (importa para priorizar):** el dueño tiene poco tiempo y no puede contar con su hermana como primera usuaria. Por eso la prioridad es **datos que no dependan de llamar** y **conseguir los primeros usuarios** fuera de la familia. Ya hay datos reales y diarios: la sincronización con Super Xtra (8 medicamentos, 17 sucursales, 07:00 y 15:00).
 
 **Orden sugerido para la próxima sesión**
 
-1. **Mapa propio (PMTiles en R2 + mapa vectorial):** quita la dependencia de las teselas de OpenStreetMap y arregla el LCP de resultados (canvas no cuenta para LCP). Antes de decidir, comparar el peso de MapLibre con Leaflet (Lighthouse CI frena si el JS pasa de 1 MB). Alternativa más barata: mostrar la lista antes que el mapa en el celular (decisión de diseño del dueño)
-2. **Pin en `/admin`** para corregir coordenadas (113 sucursales usan las de Google)
-3. **Lanzamiento** (`INDEXING=1`, `ROBOTS_TAG=all`) cuando haya reportes reales y la hermana del dueño haya usado la app
+1. **Primeros usuarios:** redactar un mensaje para 2–3 grupos de pacientes en Panamá (Facebook/WhatsApp de artritis, diabetes, tiroides) mostrando lo que ya funciona (losartán, levotiroxina, metformina… en Xtra; enlace a la CSS). El dueño solo lo pega
+2. **Pedir datos a las cadenas:** correo a FarmaValue (`clientes.pa@farmavalue.com`), y similares a Arrocha y Metro Plus, con la hoja de una página. FarmaValue tiene inventario por sucursal pero su API es privada y sus términos protegen el contenido: NO leerla sin permiso (el bloqueo de permisos lo frenó con razón)
+3. **Seguir El Javillo:** el WhatsApp del 2026-12-02 (lista de los 8 escasos) no tuvo respuesta. Siguiente: recordatorio corto con 2 medicamentos o llamar. Cuando respondan → cargar en `/admin/carga`
+4. **Código, cuando lo anterior esté en marcha:** pin en `/admin` para coordenadas; mapa propio (o lista antes que mapa en el celular); más medicamentos del catálogo en `src/worker/xtra/skus.ts` si hace falta (`pnpm xtra:discover`)
+5. **Lanzamiento** (`INDEXING=1`, `ROBOTS_TAG=all`) cuando haya usuarios reales
 
 **Pendiente del dueño del proyecto**
 
+- [ ] **Solicitud a la CSS** (documento "Solicitud a la CSS: datos de abastecimiento de medicamentos", https://claude.ai/artifact/Rz456rKitMukLm9GbSRzBy): completar cédula y correo, firmar y entregarla a la Dirección General con copia a la DENIT
+- [ ] Recordatorio o llamada a El Javillo (ver arriba)
+- [ ] Publicar el mensaje en grupos de pacientes (cuando esté redactado)
 - [x] Volver a entrar con su Gmail para quedar como ADMIN (está en `ADMIN_EMAILS`) y probar `/admin`
 - [x] Revisar `/privacidad` y `/terminos` (revisados por el dueño el 2026-11-26)
 - [ ] Google Cloud → Desarrollo de la marca: `https://myfarma.net/privacidad` y `https://myfarma.net/terminos`
 - [ ] Hacer revisar `/privacidad` y `/terminos` con alguien que conozca la Ley 81 de 2019
-- [ ] **Lo que más mueve la aguja:** ronda de llamadas a las cadenas por los 15 medicamentos del catálogo, cargando lo averiguado en `/admin/carga` (empezar por El Javillo: metotrexato no había en ninguna sucursal)
-- [ ] Darle la app a la hermana del dueño y anotar lo que le cueste o le falte
-- [ ] Volver a El Javillo preguntando por el regente o el gerente, con la hoja impresa (artifact "MyFarma · Hoja para farmacias")
-- [ ] Llamar a las farmacias de `D:/Workspace/LeadSeeker/farmacias_ciudad_panama.xlsx` (464 en Ciudad de Panamá) y marcar "Llamada: confirmado" = sí; corregir teléfono u horario en la hoja si cambió
+- [ ] Llamar a las farmacias de `D:/Workspace/LeadSeeker/farmacias_ciudad_panama.xlsx` y marcar "Llamada: confirmado" = sí (opcional mientras no haya tiempo)
 - [ ] Opcional: cambiar la API key de Resend por una solo de envío limitada a `myfarma.net` (la actual tiene acceso completo)
+
+**Fuentes de existencia: qué se puede y qué no** (detalle en la checklist de abajo)
+
+| Fuente                          | Estado                                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Super Xtra / Xtra Farma         | ✅ Automática (APIs públicas de VTEX); 8 de 15 medicamentos; los escasos no están en su tienda       |
+| CSS · Mi Farma Digital          | 🔗 Solo enlace en cada medicamento; datos pedidos formalmente (Blazor + Cloudflare, sin API pública) |
+| FarmaValue                      | ✋ API privada y términos que protegen el contenido: pedir los datos, no leerlos                     |
+| Arrocha, Metro Plus, El Javillo | ❌ Sin existencia en línea (tienda de belleza o vacía)                                               |
+| Pacientes y llamadas            | `/reportar` y `/admin/carga`                                                                         |
 
 **F5 · lo que falta**
 
