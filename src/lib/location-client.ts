@@ -68,7 +68,8 @@ export function requestLocation(): Promise<Point> {
               : "No pudimos obtener tu ubicación. Intenta de nuevo.",
           ),
         ),
-      { enableHighAccuracy: false, timeout: 10_000, maximumAge: 300_000 },
+      // GPS cuando lo hay: en modo aproximado el celular usa antenas o Wi-Fi y puede errar por más de 1 km.
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
     );
   });
 }

@@ -498,12 +498,35 @@ input[type="range"] {
   transform: translate(-50%, -50%) scale(1.12);
 }
 
+/* «Tú»: azul, como el punto de ubicación de los mapas de siempre */
 .mf-me {
+  position: absolute;
+  left: 0;
+  top: 0;
   display: block;
   width: 18px;
   height: 18px;
+  transform: translate(-50%, -50%);
   border-radius: 999px;
-  background: rgb(var(--brand));
-  color: rgb(var(--brand));
-  box-shadow: 0 0 0 4px rgb(var(--surface));
+  background: #2f6fec;
+  color: #2f6fec;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.35);
+  cursor: default;
+}
+.mf-me-label {
+  position: absolute;
+  left: 0;
+  top: 13px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  padding: 2px 7px;
+  background: #2f6fec;
+  color: #fff;
+  font:
+    800 10px/1.2 var(--font-archivo),
+    ui-sans-serif,
+    sans-serif;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  cursor: default;
 }

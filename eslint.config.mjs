@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Archivos locales de scripts y pruebas manuales (fuera de git).
     ".cache/**",
+    // Worker de MapLibre copiado de node_modules (scripts/copy-map-worker.mjs).
+    "public/map/**",
   ]),
 ]);
 

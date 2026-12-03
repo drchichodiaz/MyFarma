@@ -64,9 +64,12 @@ export default function ResultsMap({
       scrollZoom: false,
     });
 
-    const me = markerElement('<span class="mf-me pulse"></span>');
-    me.title = "Tú";
-    me.style.cssText = "width:18px;height:18px";
+    // Punto azul con «Tú», encima de los pines: no se confunde con un grupo verde.
+    const me = markerElement(
+      '<span class="mf-me pulse"></span><span class="mf-me-label">Tú</span>',
+    );
+    me.title = "Tu ubicación";
+    me.style.zIndex = "3";
     new maplibregl.Marker({ element: me }).setLngLat([center[1], center[0]]).addTo(map);
 
     const index = new Supercluster<Props, Cluster>({
