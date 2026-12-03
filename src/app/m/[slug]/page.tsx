@@ -16,7 +16,7 @@ import { LOCATION_COOKIE, parseLocation } from "@/lib/geo";
 import { STATUS, isAvailable, type Status } from "@/lib/status";
 import { getNearbyAvailability, type NearbyBranch } from "@/server/services/availability";
 import { getAllMedications, getMedication } from "@/server/services/catalog";
-import { MedSwitcher, ResultsSkeleton } from "./parts";
+import { MedAbout, MedSwitcher, ResultsSkeleton } from "./parts";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 const SORTS = [
@@ -31,6 +31,8 @@ export async function generateMetadata({ params }: PageProps<"/m/[slug]">): Prom
   return {
     title: `¿Dónde hay ${med.activeIngredient} ${med.strength}?`,
     description: `Farmacias en Panamá con ${med.activeIngredient} ${med.strength} (${med.form.toLowerCase()}): existencia, precio y última confirmación.`,
+    // Los filtros, el orden y la ubicación van en la URL: todas son la misma página para Google.
+    alternates: { canonical: `/m/${med.slug}` },
   };
 }
 
@@ -42,6 +44,9 @@ export default function MedicationPage({ params, searchParams }: PageProps<"/m/[
       </Suspense>
       <Suspense fallback={<ResultsSkeleton />}>
         <Results params={params} searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <MedAbout params={params} />
       </Suspense>
     </div>
   );

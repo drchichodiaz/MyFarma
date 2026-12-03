@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "csv-parse/sync";
+import { medicationUse } from "@/lib/med-uses";
 import { publicName } from "@/lib/people";
 import { parsePrice } from "@/lib/price";
 import { safeNext } from "@/lib/redirect";
@@ -46,5 +50,18 @@ describe("safeNext", () => {
     [undefined, "/"],
   ])("%s → %s", (input, expected) => {
     expect(safeNext(input)).toBe(expected);
+  });
+});
+
+describe("medicationUse", () => {
+  it("todos los principios activos del catálogo tienen su texto", () => {
+    const rows = parse(
+      readFileSync(join(process.cwd(), "prisma", "seed", "data", "medications.csv"), "utf8"),
+      { columns: true, skip_empty_lines: true, trim: true },
+    ) as { active_ingredient: string }[];
+    const missing = [...new Set(rows.map((r) => r.active_ingredient))].filter(
+      (a) => !medicationUse(a),
+    );
+    expect(missing).toEqual([]);
   });
 });

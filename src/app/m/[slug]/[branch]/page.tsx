@@ -1,6 +1,7 @@
 import { requestTime } from "@/server/time";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { JsonLd } from "@/components/site/json-ld";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ChainBadge } from "@/components/med/chain-badge";
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return {
     title: `${med.activeIngredient} ${med.strength} en ${b.chainName} ${b.name}`,
     description: `¿Hay ${med.activeIngredient} ${med.strength} en ${b.chainName} ${b.name}? Último reporte, precio, horario y teléfono de la sucursal.`,
+    alternates: { canonical: `/m/${slug}/${branch}` },
   };
 }
 
@@ -62,6 +64,21 @@ async function BranchDetail({
 
   return (
     <article className="rise">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "Pharmacy",
+          name: `${branch.chainName} ${branch.name}`,
+          address: {
+            "@type": "PostalAddress",
+            streetAddress: branch.address,
+            addressCountry: "PA",
+          },
+          geo: { "@type": "GeoCoordinates", latitude: branch.lat, longitude: branch.lng },
+          ...(branch.phone && { telephone: branch.phone }),
+          url: `https://myfarma.net/m/${slug}/${branch.slug}`,
+        }}
+      />
       <Link
         href={`/m/${slug}`}
         className="inline-flex items-center gap-1.5 text-sm font-bold text-muted transition hover:text-ink"

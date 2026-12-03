@@ -10,6 +10,7 @@ import {
 } from "@/components/home/scarce-section";
 import { ConditionGrid, ConditionGridSkeleton } from "@/components/med/condition-grid";
 import { SearchBox } from "@/components/search/search-box";
+import { JsonLd } from "@/components/site/json-ld";
 import { Icon, type IconName } from "@/components/ui/icon";
 
 const STEPS: [string, string, string, string, IconName][] = [
@@ -25,6 +26,17 @@ const STEPS: [string, string, string, string, IconName][] = [
 export default function Home() {
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          name: "MyFarma",
+          url: "https://myfarma.net/",
+          inLanguage: "es-PA",
+          description:
+            "Buscador comunitario de medicamentos escasos en Panamá: en qué farmacia hay, a qué precio y hace cuánto lo confirmaron.",
+        }}
+      />
       <section className="rise relative mt-5 overflow-hidden rounded-[2rem] bg-lime px-5 pt-7 pb-6 text-limeink sm:px-10 sm:pt-10 lg:pb-9">
         <div
           className="pointer-events-none absolute -top-24 -right-24 size-72 rounded-full border-[40px] border-white/25"

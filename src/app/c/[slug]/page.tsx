@@ -7,8 +7,15 @@ import { tile } from "@/lib/status";
 import { getConditionWithMedications } from "@/server/services/catalog";
 
 export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Promise<Metadata> {
-  const c = await getConditionWithMedications((await params).slug);
-  return { title: c ? `Medicamentos para ${c.name.toLowerCase()}` : "Condición no encontrada" };
+  const { slug } = await params;
+  const c = await getConditionWithMedications(slug);
+  if (!c) return { title: "Condición no encontrada" };
+  const names = c.medications.map((m) => `${m.activeIngredient} ${m.strength}`);
+  return {
+    title: `Medicamentos para ${c.name.toLowerCase()}`,
+    description: `Dónde hay ${names.slice(0, 4).join(", ")}${names.length > 4 ? " y más" : ""} en farmacias de Panamá: existencia, precio y última confirmación.`,
+    alternates: { canonical: `/c/${slug}` },
+  };
 }
 
 export default function ConditionPage({ params }: PageProps<"/c/[slug]">) {

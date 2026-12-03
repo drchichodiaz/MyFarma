@@ -167,3 +167,53 @@ export async function searchMedications(query: string, limit = 8): Promise<Searc
     ORDER BY ${score} DESC, m.scarce_in_css DESC, m.active_ingredient
     LIMIT ${limit}`;
 }
+
+export type MedicationAbout = {
+  aliases: string[];
+  conditions: {
+    slug: string;
+    name: string;
+    /** Los otros medicamentos de la condición (sin el actual). */
+    others: { slug: string; activeIngredient: string; strength: string }[];
+  }[];
+};
+
+/** Lo que va en "Sobre este medicamento": marcas, condiciones y los otros de cada condición. */
+export async function getMedicationAbout(slug: string): Promise<MedicationAbout | null> {
+  "use cache";
+  cacheLife("days");
+  cacheTag(TAGS.catalog);
+  const m = await db.medication.findUnique({
+    where: { slug },
+    select: {
+      aliases: true,
+      conditions: {
+        orderBy: { condition: { sort: "asc" } },
+        select: {
+          condition: {
+            select: {
+              slug: true,
+              name: true,
+              medications: {
+                where: { medication: { slug: { not: slug } } },
+                select: {
+                  medication: { select: { slug: true, activeIngredient: true, strength: true } },
+                },
+                orderBy: { medication: { activeIngredient: "asc" } },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+  if (!m) return null;
+  return {
+    aliases: m.aliases,
+    conditions: m.conditions.map(({ condition: c }) => ({
+      slug: c.slug,
+      name: c.name,
+      others: c.medications.map((x) => x.medication),
+    })),
+  };
+}
