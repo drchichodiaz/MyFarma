@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CssCheck } from "@/components/med/css-check";
 import { MedBox } from "@/components/med/med-box";
 import { BranchCard } from "@/components/results/branch-card";
 import { LazyMap } from "@/components/results/lazy-map";
@@ -237,6 +238,8 @@ async function Results({
           </>
         )}
       </section>
+
+      <CssCheck activeIngredient={med.activeIngredient} />
 
       <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
         <div>

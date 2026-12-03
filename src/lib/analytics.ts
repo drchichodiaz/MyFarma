@@ -2,7 +2,8 @@
  * Eventos de uso para Umami (sin cookies, sin datos de personas). Si Umami no cargó
  * (desarrollo, bloqueador, "No rastrear"), no hace nada. Solo en componentes de cliente.
  *
- * Eventos: "reporte", "alerta", "ubicacion", "como-llegar", "llamar", "busqueda-sin-resultado".
+ * Eventos: "reporte", "alerta", "ubicacion", "como-llegar", "llamar", "busqueda-sin-resultado",
+ * "css" (abrió Mi Farma Digital de la CSS).
  */
 type Umami = { track: (event: string, data?: Record<string, string | number>) => void };
 
