@@ -1,4 +1,5 @@
 import "server-only";
+import type { ReportSource } from "@/lib/people";
 import { connection } from "next/server";
 import type { PhotoStatus, Role } from "@/generated/prisma/client";
 import type { Status } from "@/lib/status";
@@ -52,7 +53,7 @@ export type AdminReport = {
   photoWidth: number | null;
   photoHeight: number | null;
   userId: string | null;
-  source: "USER" | "CALL" | "SITE";
+  source: ReportSource;
   userName: string | null;
   userEmail: string | null;
   userBlocked: boolean;
@@ -230,7 +231,7 @@ export const RECALL_DAYS = 14;
  */
 export async function getCallQueue(size = 10) {
   await connection();
-  const [queue, [progress]] = await Promise.all([
+  const [queue, [progress], whatsapp] = await Promise.all([
     db.$queryRaw<CallQueueBranch[]>`
       SELECT b.id, b.name, b.address, b.phone, c.name AS "chainName",
              b.last_called_at AS "lastCalledAt"
@@ -246,8 +247,9 @@ export async function getCallQueue(size = 10) {
                WHERE last_called_at > now() - make_interval(days => ${RECALL_DAYS})
              )::int AS recent
       FROM branches WHERE phone IS NOT NULL AND phone <> ''`,
+    db.branch.count({ where: { whatsappOptInAt: { not: null }, whatsappOptOutAt: null } }),
   ]);
-  return { queue, progress };
+  return { queue, progress, whatsapp };
 }
 
 export type BranchCallMed = {
@@ -274,6 +276,9 @@ export async function getBranchCall(branchId: number) {
         phone: true,
         hours: true,
         lastCalledAt: true,
+        whatsapp: true,
+        whatsappOptInAt: true,
+        whatsappOptOutAt: true,
         chain: { select: { name: true } },
       },
     }),
@@ -337,4 +342,40 @@ export async function setBranchCoords(branchId: number, point: { lat: number; ln
     data: { ...point, coordsCheckedAt: new Date() },
     select: { id: true, chainId: true },
   });
+}
+
+/**
+ * Guarda el WhatsApp de una sucursal y si aceptó el mensaje semanal. Volver a aceptar borra una
+ * baja anterior; quitar el número lo borra todo.
+ */
+export async function setBranchWhatsapp(
+  branchId: number,
+  whatsapp: string | null,
+  optIn: boolean,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (whatsapp) {
+    const other = await db.branch.findFirst({
+      where: { whatsapp, id: { not: branchId } },
+      select: { name: true, chain: { select: { name: true } } },
+    });
+    if (other) {
+      return { ok: false, error: `Ese número ya es de ${other.chain.name} ${other.name}.` };
+    }
+  }
+  const current = await db.branch.findUnique({
+    where: { id: branchId },
+    select: { whatsapp: true, whatsappOptInAt: true },
+  });
+  if (!current) return { ok: false, error: "Esa sucursal no existe." };
+  const sameNumber = current.whatsapp === whatsapp;
+  await db.branch.update({
+    where: { id: branchId },
+    data: {
+      whatsapp,
+      whatsappOptInAt:
+        whatsapp && optIn ? (sameNumber && current.whatsappOptInAt) || new Date() : null,
+      ...(optIn || !whatsapp ? { whatsappOptOutAt: null } : {}),
+    },
+  });
+  return { ok: true };
 }

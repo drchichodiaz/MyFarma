@@ -7,7 +7,10 @@ import { RECALL_DAYS, getBranchCall, getCallQueue, requireAdmin } from "@/server
 import { requestTime } from "@/server/time";
 import { skipBranchCallAction } from "../actions";
 import { NoAdmin } from "../no-admin";
+import { formatWhatsapp, panamaWhatsapp } from "@/lib/whatsapp";
+import { whatsappEnabled } from "@/server/whatsapp-api";
 import { BranchCallForm } from "./branch-call-form";
+import { WhatsappForm } from "./whatsapp-form";
 
 export const metadata: Metadata = { title: "Llamadas" };
 
@@ -27,7 +30,7 @@ async function Calls({
   const [admin, sp] = await Promise.all([requireAdmin(), searchParams]);
   if (!admin) return <NoAdmin />;
 
-  const [{ queue, progress }, now] = await Promise.all([getCallQueue(), requestTime()]);
+  const [{ queue, progress, whatsapp }, now] = await Promise.all([getCallQueue(), requestTime()]);
   const selectedId = Number(sp.sucursal) || queue[0]?.id || 0;
   const call = selectedId ? await getBranchCall(selectedId) : null;
   const saved = Number(sp.guardados) || 0;
@@ -49,6 +52,9 @@ async function Calls({
               {progress.recent}/{progress.total}
             </b>
             <div className="text-xs text-muted">llamadas en los últimos {RECALL_DAYS} días</div>
+            <div className="mt-1 text-xs font-bold text-ok">
+              {whatsapp} {whatsapp === 1 ? "farmacia aceptó" : "farmacias aceptaron"} el WhatsApp
+            </div>
           </div>
         </div>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
@@ -136,6 +142,28 @@ async function Calls({
                 </form>
               </div>
             </div>
+
+            <WhatsappForm
+              key={`wa-${call.branch.id}`}
+              branchId={call.branch.id}
+              whatsapp={call.branch.whatsapp ? formatWhatsapp(call.branch.whatsapp) : null}
+              suggested={
+                call.branch.phone && panamaWhatsapp(call.branch.phone)
+                  ? formatWhatsapp(panamaWhatsapp(call.branch.phone)!)
+                  : null
+              }
+              optInLabel={
+                call.branch.whatsappOptInAt ? timeAgo(call.branch.whatsappOptInAt, now) : null
+              }
+              optOutLabel={
+                call.branch.whatsappOptOutAt ? timeAgo(call.branch.whatsappOptOutAt, now) : null
+              }
+              canSend={
+                whatsappEnabled &&
+                Boolean(call.branch.whatsappOptInAt) &&
+                !call.branch.whatsappOptOutAt
+              }
+            />
 
             <BranchCallForm
               key={call.branch.id}

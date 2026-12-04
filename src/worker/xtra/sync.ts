@@ -6,7 +6,6 @@
  * Solo escribe cuando el estado cambió o el último dato tiene más de SITE_REFRESH_HOURS.
  * Sin dependencias de Next: corre en el worker (y con `pnpm xtra:sync` a mano).
  */
-import { env } from "@/lib/env";
 import {
   matchStores,
   needsSiteReport,
@@ -17,6 +16,7 @@ import type { Status } from "@/lib/status";
 import { recomputeAvailability } from "@/server/availability-core";
 import { db } from "@/server/db";
 import { enqueueAlerts } from "@/server/queue";
+import { refreshPages } from "../refresh-pages";
 import { listStores, stockAtStore } from "./client";
 import { XTRA_SKUS } from "./skus";
 
@@ -149,21 +149,4 @@ export async function syncXtra({ dry = false, log = console.log } = {}): Promise
   }
   await refreshPages([...touchedMeds]);
   return summary;
-}
-
-/** Pide a la app que refresque resultados y portada de los medicamentos que cambiaron. */
-async function refreshPages(medicationIds: number[]) {
-  if (!env.INTERNAL_SECRET || !medicationIds.length) return;
-  const tags = [...medicationIds.map((id) => `availability:${id}`), "availability:overview"];
-  try {
-    await fetch(`${env.APP_INTERNAL_URL}/api/internal/revalidate`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-internal-secret": env.INTERNAL_SECRET },
-      body: JSON.stringify({ tags }),
-      signal: AbortSignal.timeout(5_000),
-    });
-  } catch (error) {
-    // Los datos ya están; las páginas se actualizan solas cuando vence su caché.
-    console.warn("No se pudo avisar a la app:", error);
-  }
 }

@@ -20,12 +20,15 @@ function capitalize(word: string) {
 
 /**
  * Quién aparece como autor de un reporte: los cargados por llamada salen a nombre de MyFarma y los
- * que publica la tienda en línea de la cadena, como tales (nunca con el nombre de una persona).
+ * que publica la tienda en línea de la cadena o que responde la farmacia por WhatsApp, como tales (nunca con el nombre de una persona).
  */
 export const CALL_REPORTER = "MyFarma (llamada)";
 export const SITE_REPORTER = "Tienda en línea de la cadena";
-export function reporterName(name: string | null | undefined, source: "USER" | "CALL" | "SITE") {
+export const PHARMACY_REPORTER = "La farmacia (WhatsApp)";
+export type ReportSource = "USER" | "CALL" | "SITE" | "PHARMACY";
+export function reporterName(name: string | null | undefined, source: ReportSource) {
   if (source === "CALL") return CALL_REPORTER;
   if (source === "SITE") return SITE_REPORTER;
+  if (source === "PHARMACY") return PHARMACY_REPORTER;
   return publicName(name);
 }

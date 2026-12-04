@@ -3,7 +3,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/server/db";
 import { DEFAULT_RADIUS_M } from "@/lib/geo";
 import { env } from "@/lib/env";
-import { publicName, reporterName } from "@/lib/people";
+import { publicName, reporterName, type ReportSource } from "@/lib/people";
 import type { Status } from "@/lib/status";
 import { TAGS } from "./catalog";
 
@@ -102,7 +102,7 @@ export async function getRecentReports(limit = 5): Promise<RecentReport[]> {
   cacheLife("seconds");
   cacheTag(TAGS.reports);
 
-  const rows = await db.$queryRaw<(RecentReport & { source: "USER" | "CALL" | "SITE" })[]>`
+  const rows = await db.$queryRaw<(RecentReport & { source: ReportSource })[]>`
     SELECT r.id, u.name AS who, r.source, r.status, r.created_at AS "createdAt",
            m.slug AS "medSlug", m.active_ingredient AS "medName", m.strength,
            b.slug AS "branchSlug", b.name AS "branchName", c.name AS "chainName"

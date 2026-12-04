@@ -1,11 +1,12 @@
 "use server";
 
-import { updateTag } from "next/cache";
+import { refresh as refreshRouter, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import {
   getPinBranches,
   requireAdmin,
   setBranchCoords,
+  setBranchWhatsapp,
   setReportHidden,
   setUserBlocked,
 } from "@/server/services/admin";
@@ -18,6 +19,8 @@ import {
 } from "@/server/services/reports";
 import { parseBranchCall, parseCallSheet, summarizeCall } from "@/lib/call-sheet";
 import { branchPoint } from "@/lib/geo";
+import { panamaWhatsapp } from "@/lib/whatsapp";
+import { enqueueWhatsapp } from "@/server/queue";
 
 function refresh(medicationIds: number[], userId?: string | null) {
   for (const id of new Set(medicationIds)) updateTag(TAGS.availability(id));
@@ -128,4 +131,42 @@ export async function setBranchCoordsAction(form: FormData) {
   redirect(
     `/admin/sucursales?cadena=${chainId}${next ? `&sucursal=${next.id}` : `&sucursal=${branchId}&listo=1`}`,
   );
+}
+
+export type WhatsappState =
+  { status: "idle" | "saved" | "sent" } | { status: "error"; message: string };
+
+/** WhatsApp de una sucursal (en /admin/llamadas): número y si aceptó el mensaje semanal. */
+export async function setBranchWhatsappAction(
+  _prev: WhatsappState,
+  form: FormData,
+): Promise<WhatsappState> {
+  if (!(await requireAdmin())) return { status: "error", message: "Solo un admin." };
+  const branchId = Number(form.get("branchId"));
+  const raw = String(form.get("whatsapp") ?? "").trim();
+  const whatsapp = raw ? panamaWhatsapp(raw) : null;
+  if (raw && !whatsapp) {
+    return { status: "error", message: "Debe ser un celular de Panamá (6xxx-xxxx)." };
+  }
+  if (!Number.isInteger(branchId) || branchId <= 0) {
+    return { status: "error", message: "Falta la sucursal." };
+  }
+  const result = await setBranchWhatsapp(branchId, whatsapp, form.get("optIn") === "on");
+  if (!result.ok) return { status: "error", message: result.error };
+  refreshRouter();
+  return { status: "saved" };
+}
+
+/** Manda ahora la invitación a una sucursal que aceptó (para probar o si no la recibió). */
+export async function sendWhatsappNowAction(
+  _prev: WhatsappState,
+  form: FormData,
+): Promise<WhatsappState> {
+  if (!(await requireAdmin())) return { status: "error", message: "Solo un admin." };
+  const branchId = Number(form.get("branchId"));
+  if (!Number.isInteger(branchId) || branchId <= 0) {
+    return { status: "error", message: "Falta la sucursal." };
+  }
+  await enqueueWhatsapp({ type: "invite", branchId });
+  return { status: "sent" };
 }

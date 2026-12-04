@@ -31,6 +31,7 @@ enum ReportSource {
   USER // un paciente desde /reportar
   CALL // el equipo llamó a la farmacia (carga rápida en /admin/carga)
   SITE // lo publica la tienda en línea de la cadena (sincronización automática del worker)
+  PHARMACY // la farmacia respondió el WhatsApp semanal de MyFarma (bot, src/worker/whatsapp)
 }
 
 /// Por dónde avisar una alerta.
@@ -181,29 +182,35 @@ model Chain {
 
 /// Sucursal de una cadena, con su ubicación.
 model Branch {
-  id              Int                                   @id @default(autoincrement())
-  slug            String                                @unique
-  chainId         Int                                   @map("chain_id")
+  id               Int                                   @id @default(autoincrement())
+  slug             String                                @unique
+  chainId          Int                                   @map("chain_id")
   /// Barrio o nombre corto ("Los Pueblos").
-  name            String
-  address         String
-  phone           String?
+  name             String
+  address          String
+  phone            String?
   /// Texto de horario legible ("Lun–Dom 7:00–22:00").
-  hours           String?
-  lat             Float
-  lng             Float
+  hours            String?
+  lat              Float
+  lng              Float
   /// geography(Point,4326) calculada por trigger desde lat/lng. Índice GIST.
-  location        Unsupported("geography(Point,4326)")?
+  location         Unsupported("geography(Point,4326)")?
   /// false = dato de ejemplo o sin confirmar.
-  verified        Boolean                               @default(false)
+  verified         Boolean                               @default(false)
   /// Place ID de Google Maps: lo único de Google que se puede guardar sin límite.
   /// Sirve para que "Cómo llegar" abra la ficha exacta.
-  placeId         String?                               @unique @map("place_id")
+  placeId          String?                               @unique @map("place_id")
   /// Cuándo un admin revisó el punto en el mapa (/admin/sucursales). Si tiene valor,
   /// el seed ya no pisa lat/lng con lo del CSV.
-  coordsCheckedAt DateTime?                             @map("coords_checked_at")
+  coordsCheckedAt  DateTime?                             @map("coords_checked_at")
   /// Última vez que el equipo llamó (con o sin respuesta): ordena /admin/llamadas.
-  lastCalledAt    DateTime?                             @map("last_called_at")
+  lastCalledAt     DateTime?                             @map("last_called_at")
+  /// WhatsApp de la sucursal en formato internacional sin "+" ("50766394993").
+  whatsapp         String?                               @unique
+  /// Cuándo aceptó recibir el WhatsApp semanal. Sin esto, el bot no le escribe.
+  whatsappOptInAt  DateTime?                             @map("whatsapp_opt_in_at")
+  /// Pidió no recibir más mensajes («No escribir más»): el bot no le vuelve a escribir.
+  whatsappOptOutAt DateTime?                             @map("whatsapp_opt_out_at")
 
   chain        Chain          @relation(fields: [chainId], references: [id])
   availability Availability[]

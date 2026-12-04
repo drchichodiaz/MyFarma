@@ -1,6 +1,7 @@
 import "server-only";
 import { Queue } from "bullmq";
 import { env } from "@/lib/env";
+import type { Incoming } from "@/lib/whatsapp";
 
 /** Trabajo de la cola "photos": procesar la foto de un reporte. */
 export type PhotoJob = { reportId: string };
@@ -58,4 +59,25 @@ export async function enqueueAlerts(reportId: string) {
       removeOnFail: 1000,
     },
   );
+}
+
+/** Trabajo de la cola "whatsapp": un mensaje que llegó, invitar a una sucursal o la ronda semanal. */
+export type WhatsappJob =
+  | { type: "incoming"; message: Incoming }
+  | { type: "invite"; branchId: number }
+  | { type: "weekly" };
+export const WHATSAPP_QUEUE = "whatsapp";
+
+let whatsappQueue: Queue<WhatsappJob> | null = null;
+
+/** Un mensaje entrante se encola con su id: si Meta reintenta el webhook, no se procesa dos veces. */
+export async function enqueueWhatsapp(job: WhatsappJob) {
+  whatsappQueue ??= new Queue<WhatsappJob>(WHATSAPP_QUEUE, { connection: queueConnection() });
+  await whatsappQueue.add(job.type, job, {
+    jobId: job.type === "incoming" ? `wa-${job.message.id}` : undefined,
+    attempts: 3,
+    backoff: { type: "exponential", delay: 5_000 },
+    removeOnComplete: 1000,
+    removeOnFail: 1000,
+  });
 }

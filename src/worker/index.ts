@@ -16,12 +16,16 @@ import {
   enqueuePhoto,
   PHOTO_QUEUE,
   queueConnection,
+  WHATSAPP_QUEUE,
   type AlertJob,
   type PhotoJob,
+  type WhatsappJob,
 } from "@/server/queue";
+import { whatsappEnabled } from "@/server/whatsapp-api";
 import { photosEnabled } from "@/server/storage";
 import { dispatchAlerts } from "./dispatch-alerts";
 import { failPhoto, processPhoto } from "./process-photo";
+import { handleIncoming, sendInvites } from "./whatsapp";
 import { syncXtra } from "./xtra/sync";
 
 const workers: Worker[] = [];
@@ -76,6 +80,46 @@ if (env.XTRA_SYNC === "1") {
   void syncQueue.removeJobScheduler("xtra").catch(() => {});
 }
 
+// ── Bot de WhatsApp para farmacias (solo si hay token y número) ──
+const whatsappQueue = new Queue<WhatsappJob>(WHATSAPP_QUEUE, { connection: queueConnection() });
+if (whatsappEnabled) {
+  const wa = new Worker<WhatsappJob>(
+    WHATSAPP_QUEUE,
+    async (job) => {
+      const data = job.data;
+      if (data.type === "incoming") return handleIncoming(data.message);
+      if (data.type === "invite") return sendInvites(data.branchId);
+      return sendInvites();
+    },
+    // De a uno: las respuestas de una misma farmacia llegan en orden.
+    { connection: queueConnection(), concurrency: 1 },
+  );
+  wa.on("completed", (job, result) => console.log(`✓ whatsapp ${job.name}: ${result}`));
+  wa.on("failed", (job, error) => {
+    console.error(`✗ whatsapp ${job?.name} (intento ${job?.attemptsMade}):`, error.message);
+    if (!job || job.attemptsMade >= (job.opts.attempts ?? 1)) {
+      reportJobFailure(WHATSAPP_QUEUE, job?.id, error);
+    }
+  });
+  workers.push(wa);
+}
+// Ronda semanal: lunes 9:00 de Panamá, solo con WHATSAPP_WEEKLY=1.
+if (whatsappEnabled && env.WHATSAPP_WEEKLY === "1") {
+  void whatsappQueue
+    .upsertJobScheduler(
+      "weekly",
+      { pattern: "0 9 * * 1", tz: "America/Panama" },
+      {
+        name: "weekly",
+        data: { type: "weekly" },
+        opts: { removeOnComplete: 50, removeOnFail: 50 },
+      },
+    )
+    .catch((e) => console.error("No se pudo programar el WhatsApp semanal:", e));
+} else {
+  void whatsappQueue.removeJobScheduler("weekly").catch(() => {});
+}
+
 // ── Fotos (solo si R2 está configurado) ──
 if (photosEnabled) {
   const photos = new Worker<PhotoJob>(PHOTO_QUEUE, async (job) => processPhoto(job.data.reportId), {
@@ -120,6 +164,7 @@ async function shutdown() {
   clearInterval(timer);
   await Promise.all(workers.map((w) => w.close()));
   await syncQueue.close();
+  await whatsappQueue.close();
   await db.$disconnect();
   await flushSentry();
   process.exit(0);
@@ -128,5 +173,5 @@ process.on("SIGTERM", shutdown);
 process.on("SIGINT", shutdown);
 
 console.log(
-  `▶ worker listo (${photosEnabled ? "alertas + fotos" : "alertas"}${env.XTRA_SYNC === "1" ? " + sync Xtra" : ""})`,
+  `▶ worker listo (${photosEnabled ? "alertas + fotos" : "alertas"}${env.XTRA_SYNC === "1" ? " + sync Xtra" : ""}${whatsappEnabled ? " + WhatsApp" : ""})`,
 );
