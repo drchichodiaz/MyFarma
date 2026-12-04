@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { botLink } from "@/lib/whatsapp";
 import { Logo } from "./site-header";
+import { BOT_PHONE } from "./whatsapp-bot";
 
 const COLUMNS = [
   [
@@ -42,6 +44,16 @@ export function SiteFooter() {
           </Link>
           <a href="mailto:hola@myfarma.net" className="hover:text-lime">
             Contacto: hola@myfarma.net
+          </a>
+          <a
+            href={botLink()}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-umami-event="whatsapp-bot"
+            data-umami-event-donde="pie"
+            className="hover:text-lime"
+          >
+            WhatsApp: {BOT_PHONE}
           </a>
           <Link href="/alertas" className="hover:text-lime">
             Alertas

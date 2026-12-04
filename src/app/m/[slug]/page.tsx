@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CssCheck } from "@/components/med/css-check";
 import { ShareButton } from "@/components/med/share-button";
+import { WhatsappBotCard } from "@/components/site/whatsapp-bot";
 import { MedBox } from "@/components/med/med-box";
 import { BranchCard } from "@/components/results/branch-card";
 import { LocateButton } from "@/components/results/locate-button";
@@ -333,6 +334,7 @@ async function Results({
               <Icon name="bell" className="size-24" />
             </span>
           </Link>
+          <WhatsappBotCard medName={`${med.activeIngredient} ${med.strength}`} />
         </div>
 
         <div className="order-1 lg:sticky lg:top-28 lg:order-2">

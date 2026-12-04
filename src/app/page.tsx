@@ -11,6 +11,7 @@ import {
 import { ConditionGrid, ConditionGridSkeleton } from "@/components/med/condition-grid";
 import { SearchBox } from "@/components/search/search-box";
 import { JsonLd } from "@/components/site/json-ld";
+import { WhatsappBotChip } from "@/components/site/whatsapp-bot";
 import { Icon, type IconName } from "@/components/ui/icon";
 
 const STEPS: [string, string, string, string, IconName][] = [
@@ -107,6 +108,9 @@ export default function Home() {
         </div>
         <div className="relative mt-8">
           <SearchBox />
+          <div className="mt-3">
+            <WhatsappBotChip />
+          </div>
         </div>
       </section>
 

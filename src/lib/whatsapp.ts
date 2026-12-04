@@ -16,6 +16,13 @@ import type { Status } from "./status";
 /** Lo que llevan los botones de la plantilla semanal (`payload`). */
 export const INVITE = { yes: "SI", later: "LUEGO", stop: "BAJA" } as const;
 
+/** Número del bot (público: va en la web). */
+export const BOT_NUMBER = "50760030522";
+
+/** Enlace para abrir el chat con el bot, con un mensaje ya escrito ("Hola, busco losartán 50 mg"). */
+export const botLink = (text?: string) =>
+  `https://wa.me/${BOT_NUMBER}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+
 /** Palabras que, escritas, piden no recibir más mensajes. */
 const STOP_WORDS = /\b(baja|stop|no (me )?escrib\w*( m[aá]s)?|no molest\w*)\b/i;
 
