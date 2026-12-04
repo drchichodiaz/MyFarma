@@ -47,6 +47,8 @@ const schema = z.object({
   WHATSAPP_VERIFY_TOKEN: z.string().min(16).optional(),
   /** Nombre de la plantilla semanal aprobada por Meta. */
   WHATSAPP_TEMPLATE: z.string().default("myfarma_existencia"),
+  /** Plantilla del aviso de una alerta pedida por WhatsApp («Avísame cuando haya»). */
+  WHATSAPP_ALERT_TEMPLATE: z.string().default("myfarma_alerta"),
   WHATSAPP_API_VERSION: z.string().default("v23.0"),
   /** Solo para pruebas locales (un servidor que se hace pasar por Meta). */
   WHATSAPP_API_BASE: z.url().default("https://graph.facebook.com"),

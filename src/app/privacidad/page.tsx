@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   description: "Qué datos guarda MyFarma, para qué, con quién se comparten y cómo borrarlos.",
 };
 
-const UPDATED = "26 de noviembre de 2026";
+const UPDATED = "3 de diciembre de 2026";
 const CONTACT = "hola@myfarma.net";
 
 /**
@@ -72,6 +72,12 @@ export default function PrivacyPage() {
               para enviarte notificaciones. No incluye tu número de teléfono.
             </li>
             <li>
+              <b>Si nos escribes por WhatsApp:</b> para responderte usamos lo que escribes y, si la
+              mandas, tu ubicación (solo por 24 horas, para ordenar por distancia). Tu número solo
+              se guarda si pides «Avísame cuando haya», junto con el medicamento y un punto
+              redondeado a unos 100 metros. Escribe BAJA y lo borramos todo.
+            </li>
+            <li>
               <b>Tu ubicación, si la compartes:</b> la guardamos solo en tu navegador (una cookie de
               30 días, redondeada a unos 100 metros) para ordenar las farmacias por distancia en
               cada búsqueda. No la guardamos en nuestro servidor. Puedes borrarla con «Olvidar
@@ -134,6 +140,10 @@ export default function PrivacyPage() {
               ubicación.
             </li>
             <li>
+              <b>Meta (WhatsApp)</b>, solo si nos escribes por WhatsApp: recibe tus mensajes y los
+              nuestros, como en cualquier chat de WhatsApp.
+            </li>
+            <li>
               <b>Google</b>, solo si eliges entrar con Google, y el servicio de notificaciones de tu
               navegador (Google, Apple o Mozilla) si activas los avisos al celular.
             </li>
@@ -149,6 +159,10 @@ export default function PrivacyPage() {
           <h2>Cuánto tiempo los guardamos</h2>
           <ul>
             <li>Tu cuenta y tus alertas: hasta que borres tu cuenta.</li>
+            <li>
+              Tu número de WhatsApp: mientras tengas un aviso. Si escribes BAJA o cancelas todos tus
+              avisos, se borra.
+            </li>
             <li>
               Tus reportes: se mantienen porque son información útil para otros pacientes. Si borras
               tu cuenta, quedan como «Paciente», sin tu nombre.

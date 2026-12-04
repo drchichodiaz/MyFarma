@@ -1,11 +1,12 @@
 /**
- * Bot de WhatsApp para farmacias (lado del worker): atiende lo que llega por el webhook,
- * guarda cada respuesta como reporte (`source = PHARMACY`) y manda la invitación semanal.
+ * Bot de WhatsApp (lado del worker): atiende lo que llega por el webhook. Si el número es de una
+ * sucursal, es el flujo de farmacias: guarda cada respuesta como reporte (`source = PHARMACY`) y
+ * manda la invitación semanal. Cualquier otro número es un paciente (./whatsapp-patients).
  *
  * Para que Meta no bloquee el número:
- * - solo se escribe a sucursales que aceptaron (`whatsapp_opt_in_at`) y no pidieron la baja;
- * - una invitación por semana, con botón «No escribir más», y «BAJA» escrito también funciona;
- * - a un número desconocido se le contesta como mucho una vez al día.
+ * - solo se escribe primero a sucursales que aceptaron (`whatsapp_opt_in_at`) y no pidieron la
+ *   baja, y a pacientes que pidieron «Avísame»;
+ * - una invitación por semana, con botón «No escribir más», y «BAJA» escrito también funciona.
  */
 import type { Status } from "@/lib/status";
 import { REPLIES, inviteMessage, stockQuestion, textMessage, type Incoming } from "@/lib/whatsapp";
@@ -16,21 +17,13 @@ import { enqueueAlerts } from "@/server/queue";
 import { redis } from "@/server/redis";
 import { sendWhatsapp } from "@/server/whatsapp-api";
 import { refreshPages } from "./refresh-pages";
+import { once, ready } from "./whatsapp-redis";
+import { handlePatient } from "./whatsapp-patients";
 
 /** Una ronda de preguntas vive lo mismo que la ventana gratis de WhatsApp: 24 h. */
 const SESSION_TTL = 24 * 60 * 60;
 type Session = { branchId: number; pending: number[]; total: number };
 const sessionKey = (phone: string) => `wa:s:${phone}`;
-
-async function ready() {
-  if (redis.status === "wait") await redis.connect();
-}
-
-/** Una vez por clave y período (mensajes repetidos de Meta, avisos a desconocidos). */
-async function once(key: string, seconds: number) {
-  await ready();
-  return (await redis.set(key, "1", "EX", seconds, "NX")) === "OK";
-}
 
 async function getSession(phone: string): Promise<Session | null> {
   await ready();
@@ -103,12 +96,7 @@ export async function handleIncoming(msg: Incoming): Promise<string> {
     where: { whatsapp: msg.from },
     select: { id: true, whatsappOptOutAt: true },
   });
-  if (!branch) {
-    if (await once(`wa:u:${msg.from}`, 24 * 60 * 60)) {
-      await sendWhatsapp(textMessage(msg.from, REPLIES.unknown));
-    }
-    return "número desconocido";
-  }
+  if (!branch) return handlePatient(msg);
 
   if (msg.kind === "stop" || (msg.kind === "invite" && msg.answer === "BAJA")) {
     await db.branch.update({ where: { id: branch.id }, data: { whatsappOptOutAt: new Date() } });

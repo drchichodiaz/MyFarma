@@ -8,10 +8,14 @@ import { db } from "@/server/db";
 import { sendAlertEmail } from "@/server/mail";
 import { pushToUser } from "@/server/push";
 import { ALERT_LIMITS, alertOffToken, alertOffUrl, pushEnabled } from "@/server/alert-links";
+import { NATIONWIDE, alertMessage } from "@/lib/whatsapp";
+import { sendWhatsapp, whatsappEnabled } from "@/server/whatsapp-api";
 
 type Claimed = {
   id: string;
-  userId: string;
+  /** null: la pidió un paciente por WhatsApp, sin cuenta. */
+  userId: string | null;
+  whatsapp: string | null;
   channels: Channel[];
   placeLabel: string;
   meters: number;
@@ -55,16 +59,17 @@ export async function dispatchAlerts(reportId: string) {
 
   const claimed = await db.$queryRaw<Claimed[]>`
     UPDATE alerts a SET last_notified_at = now()
-    FROM branches b, users u
-    WHERE b.id = ${branch.id} AND u.id = a.user_id
+    FROM branches b
+    WHERE b.id = ${branch.id}
       AND a.medication_id = ${med.id} AND a.active
-      AND a.user_id IS DISTINCT FROM ${report.userId}
+      -- A quien reportó no se le avisa de su propio reporte (sin autor: se avisa a todos).
+      AND (${report.userId}::text IS NULL OR a.user_id IS DISTINCT FROM ${report.userId})
       AND ST_DWithin(a.center, b.location, a.radius_km * 1000)
       AND (a.last_notified_at IS NULL
            OR a.last_notified_at < now() - make_interval(hours => ${ALERT_LIMITS.throttleHours}))
-    RETURNING a.id, a.user_id AS "userId", a.channels::text[] AS channels,
+    RETURNING a.id, a.user_id AS "userId", a.whatsapp, a.channels::text[] AS channels,
               a.place_label AS "placeLabel", ST_Distance(a.center, b.location)::float AS meters,
-              u.email`;
+              (SELECT u.email FROM users u WHERE u.id = a.user_id) AS email`;
   if (!claimed.length) return "nadie que avisar";
 
   const status = statusMeta(now.status as Status);
@@ -97,7 +102,26 @@ export async function dispatchAlerts(reportId: string) {
         console.warn(`correo de alerta ${alert.id}:`, (error as Error).message);
       }
     }
-    if (alert.channels.includes("PUSH") && pushEnabled) {
+    if (alert.channels.includes("WHATSAPP") && alert.whatsapp && whatsappEnabled) {
+      try {
+        const nationwide = alert.placeLabel === NATIONWIDE.label;
+        await sendWhatsapp(
+          alertMessage(alert.whatsapp, env.WHATSAPP_ALERT_TEMPLATE, {
+            medName,
+            branchLabel,
+            detail: nationwide
+              ? status.label
+              : `${status.label}, a ${distance} de ${alert.placeLabel}`,
+            url: `${env.PUBLIC_URL}${path}`,
+            alertId: alert.id,
+          }),
+        );
+        sent.push("WHATSAPP");
+      } catch (error) {
+        console.warn(`WhatsApp de alerta ${alert.id}:`, (error as Error).message);
+      }
+    }
+    if (alert.channels.includes("PUSH") && pushEnabled && alert.userId) {
       const n = await pushToUser(alert.userId, {
         title: `${status.label}: ${medName}`,
         body: `${branchLabel} · a ${distance} de ${alert.placeLabel}${price ? ` · ${price}` : ""}`,

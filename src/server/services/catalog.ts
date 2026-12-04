@@ -2,7 +2,6 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/server/db";
-import { normalize } from "@/lib/text";
 
 /** Etiquetas de caché. Los reportes (F2) invalidan `availability:<id>`. */
 export const TAGS = {
@@ -126,47 +125,8 @@ export async function getAllMedications() {
   return rows.map(toSummary);
 }
 
-export type SearchHit = Pick<
-  MedicationSummary,
-  "slug" | "activeIngredient" | "strength" | "form" | "scarceInCss"
-> & { conditionName: string | null };
-
-/**
- * Búsqueda difusa: cada palabra debe aparecer o parecerse (pg_trgm word_similarity ≥ 0.35).
- * Tolera errores de tipeo ("metrotexato") y encuentra por marca ("lantus") o condición ("artritis").
- */
-export async function searchMedications(query: string, limit = 8): Promise<SearchHit[]> {
-  const tokens = normalize(query)
-    .split(" ")
-    .filter((t) => t.length >= 2)
-    .slice(0, 4);
-  if (tokens.length === 0) return [];
-
-  const match = Prisma.join(
-    tokens.map(
-      (t) =>
-        Prisma.sql`(m.search_text LIKE ${"%" + t + "%"} OR word_similarity(${t}, m.search_text) >= 0.35)`,
-    ),
-    " AND ",
-  );
-  const score = Prisma.join(
-    tokens.map(
-      (t) =>
-        Prisma.sql`(word_similarity(${t}, m.search_text) + CASE WHEN m.search_text LIKE ${t + "%"} THEN 0.5 ELSE 0 END)`,
-    ),
-    " + ",
-  );
-
-  return db.$queryRaw<SearchHit[]>`
-    SELECT m.slug, m.active_ingredient AS "activeIngredient", m.strength, m.form,
-           m.scarce_in_css AS "scarceInCss",
-           (SELECT c.name FROM medication_conditions mc JOIN conditions c ON c.id = mc.condition_id
-             WHERE mc.medication_id = m.id ORDER BY c.sort LIMIT 1) AS "conditionName"
-    FROM medications m
-    WHERE ${match}
-    ORDER BY ${score} DESC, m.scarce_in_css DESC, m.active_ingredient
-    LIMIT ${limit}`;
-}
+// La búsqueda vive en search-core (sin Next) porque también la usa el bot de WhatsApp.
+export { searchMedications, type SearchHit } from "@/server/search-core";
 
 export type MedicationAbout = {
   aliases: string[];

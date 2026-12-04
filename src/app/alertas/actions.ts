@@ -118,5 +118,5 @@ export async function deactivateFromEmailAction(form: FormData) {
     String(form.get("a") ?? ""),
     String(form.get("t") ?? ""),
   );
-  if (alert) updateTag(TAGS.userAlerts(alert.userId));
+  if (alert?.userId) updateTag(TAGS.userAlerts(alert.userId));
 }

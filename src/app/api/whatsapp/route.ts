@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
-import { parseWebhook } from "@/lib/whatsapp";
+import { failedStatuses, parseWebhook } from "@/lib/whatsapp";
 import { enqueueWhatsapp } from "@/server/queue";
 
 /**
@@ -40,6 +40,9 @@ export async function POST(request: Request) {
     body = JSON.parse(raw);
   } catch {
     return new Response("JSON inválido", { status: 400 });
+  }
+  for (const f of failedStatuses(body)) {
+    console.warn(`WhatsApp no entregado a ${f.to}: ${f.code} ${f.title}`);
   }
   // Si la cola falla, 500: Meta reintenta y el id del mensaje evita duplicados.
   for (const message of parseWebhook(body)) {

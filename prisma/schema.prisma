@@ -38,6 +38,7 @@ enum ReportSource {
 enum Channel {
   EMAIL
   PUSH
+  WHATSAPP // paciente que pidió «Avísame» por el bot (src/worker/whatsapp-patients.ts)
 }
 
 enum Role {
@@ -293,9 +294,13 @@ model Availability {
 
 /// "Avísame cuando haya X a menos de N km de aquí".
 /// `center` (geography) la llena un trigger desde lat/lng, igual que en branches.
+/// Dueño: una cuenta (`userId`) o, si se pidió por el bot, un WhatsApp (`whatsapp`); un CHECK
+/// en la DB exige al menos uno.
 model Alert {
   id             String                                @id @default(cuid())
-  userId         String                                @map("user_id")
+  userId         String?                               @map("user_id")
+  /// Número del paciente que la pidió por WhatsApp ("50761234567"), sin cuenta.
+  whatsapp       String?
   medicationId   Int                                   @map("medication_id")
   lat            Float
   lng            Float
@@ -309,10 +314,11 @@ model Alert {
   lastNotifiedAt DateTime?                             @map("last_notified_at")
   createdAt      DateTime                              @default(now()) @map("created_at")
 
-  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
   medication Medication      @relation(fields: [medicationId], references: [id], onDelete: Cascade)
   deliveries AlertDelivery[]
 
+  @@unique([whatsapp, medicationId])
   @@index([center], type: Gist)
   @@index([medicationId, active])
   @@index([userId])
