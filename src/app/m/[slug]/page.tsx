@@ -302,9 +302,21 @@ async function Results({
       <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="order-2 flex flex-col gap-3 lg:order-1">
           {rows.length ? (
-            rows.map((r, i) => (
-              <BranchCard key={r.branchId} branch={r} medSlug={slug} now={now} index={i} />
-            ))
+            // El bot de WhatsApp va tras las 3 primeras sucursales: al final de una lista de 50
+            // nadie lo ve.
+            [
+              ...rows
+                .slice(0, 3)
+                .map((r, i) => (
+                  <BranchCard key={r.branchId} branch={r} medSlug={slug} now={now} index={i} />
+                )),
+              <WhatsappBotCard key="wa" medName={`${med.activeIngredient} ${med.strength}`} />,
+              ...rows
+                .slice(3)
+                .map((r, i) => (
+                  <BranchCard key={r.branchId} branch={r} medSlug={slug} now={now} index={i + 3} />
+                )),
+            ]
           ) : (
             <div className="rounded-2xl border-2 border-dashed border-line p-8 text-center text-muted">
               Ninguna sucursal cercana cumple esos filtros.{" "}
@@ -334,7 +346,7 @@ async function Results({
               <Icon name="bell" className="size-24" />
             </span>
           </Link>
-          <WhatsappBotCard medName={`${med.activeIngredient} ${med.strength}`} />
+          {!rows.length && <WhatsappBotCard medName={`${med.activeIngredient} ${med.strength}`} />}
         </div>
 
         <div className="order-1 lg:sticky lg:top-28 lg:order-2">
