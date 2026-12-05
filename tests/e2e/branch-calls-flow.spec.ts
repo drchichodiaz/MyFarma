@@ -58,4 +58,26 @@ test("lista de llamadas: guardar una sucursal y saltar otra", async ({ page }) =
   await page.getByRole("button", { name: "No contestó" }).click();
   await expect(page.getByRole("status")).toContainText("Quedó para más tarde");
   await expect(page.locator("ol > li a").first()).not.toHaveAttribute("href", next);
+
+  // Filtro por cadena y nombre (sin importar acentos ni mayúsculas).
+  const cadena = page.getByLabel("Cadena");
+  const arrocha = await cadena
+    .locator("option", { hasText: "Farmacias Arrocha" })
+    .getAttribute("value");
+  await cadena.selectOption(arrocha!);
+  await page.getByLabel("Buscar sucursal").fill("BRISAS");
+  await page.getByRole("button", { name: "Filtrar" }).click();
+  await expect(page.locator("ol > li a")).toHaveCount(1);
+  await expect(page.locator("ol > li a").first()).toContainText("Brisas del Golf");
+
+  // Solo la cadena: «No contestó» conserva el filtro y abre la siguiente de esa lista.
+  await page.getByLabel("Buscar sucursal").fill("");
+  await page.getByRole("button", { name: "Filtrar" }).click();
+  const links = page.locator("ol > li a");
+  await expect(links.first()).toHaveAttribute("aria-current", "true");
+  await expect(links.first()).toContainText("Farmacias Arrocha");
+  await page.getByRole("button", { name: "No contestó" }).click();
+  await expect(page.getByRole("status")).toContainText("Quedó para más tarde");
+  await expect(page).toHaveURL(new RegExp(`cadena=${arrocha}`));
+  await expect(links.nth(1)).toHaveAttribute("aria-current", "true");
 });

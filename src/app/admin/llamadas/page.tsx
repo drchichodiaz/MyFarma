@@ -42,6 +42,7 @@ async function Calls({
     getCallQueue({ q, chainId }),
     requestTime(),
   ]);
+  const selectedId = Number(sp.sucursal) || queue[0]?.id || 0;
   const position = queue.findIndex((b) => b.id === selectedId);
   const nextId = position >= 0 ? queue[position + 1]?.id : undefined;
   /** Campos ocultos para que guardar o saltar vuelva a la misma lista filtrada. */
@@ -60,7 +61,6 @@ async function Calls({
     params.set("sucursal", String(id));
     return `/admin/llamadas?${params}`;
   };
-  const selectedId = Number(sp.sucursal) || queue[0]?.id || 0;
   const call = selectedId ? await getBranchCall(selectedId) : null;
   const saved = Number(sp.guardados) || 0;
   const pct = progress.total ? Math.round((progress.recent / progress.total) * 100) : 0;
