@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui/icon";
 import { CALL_FIELD, PRICE_FIELD, summarizeCall } from "@/lib/call-sheet";
 import { money, timeAgo } from "@/lib/format";
@@ -29,10 +29,13 @@ export function BranchCallForm({
   branchId,
   meds,
   now,
+  returnFields,
 }: {
   branchId: number;
   meds: Med[];
   now: number;
+  /** Filtro de la lista y siguiente sucursal, para volver al mismo lugar después de guardar. */
+  returnFields: ReactNode;
 }) {
   const [picks, setPicks] = useState<Record<number, Status>>({});
   const [state, action, pending] = useActionState<CallSheetState, FormData>(saveBranchCallAction, {
@@ -116,6 +119,7 @@ export function BranchCallForm({
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="branchId" value={branchId} />
+      {returnFields}
       {Object.entries(picks).map(([id, status]) => (
         <input key={id} type="hidden" name={`${CALL_FIELD}${id}`} value={status} />
       ))}

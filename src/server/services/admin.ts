@@ -1,7 +1,7 @@
 import "server-only";
 import type { ReportSource } from "@/lib/people";
 import { connection } from "next/server";
-import type { PhotoStatus, Role } from "@/generated/prisma/client";
+import { Prisma, type PhotoStatus, type Role } from "@/generated/prisma/client";
 import type { Status } from "@/lib/status";
 import { currentUser } from "@/server/auth";
 import { db } from "@/server/db";
@@ -216,31 +216,59 @@ export type CallQueueBranch = {
   id: number;
   name: string;
   address: string;
-  phone: string;
+  phone: string | null;
   chainName: string;
   lastCalledAt: Date | null;
+  /** Aceptó el WhatsApp semanal y no pidió dejar de recibirlo. */
+  whatsappOn: boolean;
 };
 
 /** Cada cuánto se vuelve a llamar a una sucursal: después de esto su dato ya se considera viejo. */
 export const RECALL_DAYS = 14;
 
+/** Cuántas sucursales se listan como máximo al buscar por nombre o cadena. */
+export const CALL_SEARCH_LIMIT = 60;
+
 /**
- * Lista de llamadas (/admin/llamadas): las sucursales con teléfono que hace más tiempo nadie
- * llama (las nunca llamadas primero), alternando cadenas para no llamar 10 veces a la misma.
- * Más el progreso: cuántas se llamaron en los últimos RECALL_DAYS días.
+ * Lista de llamadas (/admin/llamadas). Sin filtros: las sucursales con teléfono que hace más
+ * tiempo nadie llama (las nunca llamadas primero), alternando cadenas para no llamar 10 veces a
+ * la misma. Con filtros (nombre y/o cadena): cualquier sucursal que coincida, tenga o no
+ * teléfono, para poder anotar su WhatsApp. Más el progreso: cuántas se llamaron en los
+ * últimos RECALL_DAYS días, y las cadenas para el filtro.
  */
-export async function getCallQueue(size = 10) {
+export async function getCallQueue({
+  q = "",
+  chainId = 0,
+  size = 10,
+}: { q?: string; chainId?: number; size?: number } = {}) {
   await connection();
-  const [queue, [progress], whatsapp] = await Promise.all([
+  const term = q.trim();
+  const filtered = Boolean(term || chainId);
+  // Coincide en cualquier parte del nombre o la dirección; % y _ se buscan tal cual.
+  const pattern = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+  const where = filtered
+    ? Prisma.sql`WHERE TRUE
+        ${chainId ? Prisma.sql`AND b.chain_id = ${chainId}` : Prisma.empty}
+        ${
+          term
+            ? Prisma.sql`AND unaccent(lower(b.name || ' ' || b.address)) LIKE unaccent(lower(${pattern}))`
+            : Prisma.empty
+        }`
+    : Prisma.sql`WHERE b.phone IS NOT NULL AND b.phone <> ''`;
+  const order = filtered
+    ? Prisma.sql`ORDER BY c.name, b.name`
+    : Prisma.sql`ORDER BY b.last_called_at ASC NULLS FIRST,
+               row_number() OVER (PARTITION BY b.chain_id ORDER BY b.verified DESC, b.id),
+               b.id`;
+  const [queue, [progress], whatsapp, chains] = await Promise.all([
     db.$queryRaw<CallQueueBranch[]>`
       SELECT b.id, b.name, b.address, b.phone, c.name AS "chainName",
-             b.last_called_at AS "lastCalledAt"
+             b.last_called_at AS "lastCalledAt",
+             (b.whatsapp_opt_in_at IS NOT NULL AND b.whatsapp_opt_out_at IS NULL) AS "whatsappOn"
       FROM branches b JOIN chains c ON c.id = b.chain_id
-      WHERE b.phone IS NOT NULL AND b.phone <> ''
-      ORDER BY b.last_called_at ASC NULLS FIRST,
-               row_number() OVER (PARTITION BY b.chain_id ORDER BY b.verified DESC, b.id),
-               b.id
-      LIMIT ${size}`,
+      ${where}
+      ${order}
+      LIMIT ${filtered ? CALL_SEARCH_LIMIT : size}`,
     db.$queryRaw<{ total: number; recent: number }[]>`
       SELECT COUNT(*)::int AS total,
              COUNT(*) FILTER (
@@ -248,8 +276,12 @@ export async function getCallQueue(size = 10) {
              )::int AS recent
       FROM branches WHERE phone IS NOT NULL AND phone <> ''`,
     db.branch.count({ where: { whatsappOptInAt: { not: null }, whatsappOptOutAt: null } }),
+    db.$queryRaw<{ id: number; name: string; branches: number }[]>`
+      SELECT c.id, c.name, COUNT(b.id)::int AS branches
+      FROM chains c JOIN branches b ON b.chain_id = c.id
+      GROUP BY c.id ORDER BY c.name`,
   ]);
-  return { queue, progress, whatsapp };
+  return { queue, progress, whatsapp, chains, filtered };
 }
 
 export type BranchCallMed = {

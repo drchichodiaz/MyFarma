@@ -3,7 +3,13 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Icon } from "@/components/ui/icon";
 import { timeAgo } from "@/lib/format";
-import { RECALL_DAYS, getBranchCall, getCallQueue, requireAdmin } from "@/server/services/admin";
+import {
+  CALL_SEARCH_LIMIT,
+  RECALL_DAYS,
+  getBranchCall,
+  getCallQueue,
+  requireAdmin,
+} from "@/server/services/admin";
 import { requestTime } from "@/server/time";
 import { skipBranchCallAction } from "../actions";
 import { NoAdmin } from "../no-admin";
@@ -30,7 +36,30 @@ async function Calls({
   const [admin, sp] = await Promise.all([requireAdmin(), searchParams]);
   if (!admin) return <NoAdmin />;
 
-  const [{ queue, progress, whatsapp }, now] = await Promise.all([getCallQueue(), requestTime()]);
+  const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 80) : "";
+  const chainId = Number(sp.cadena) || 0;
+  const [{ queue, progress, whatsapp, chains, filtered }, now] = await Promise.all([
+    getCallQueue({ q, chainId }),
+    requestTime(),
+  ]);
+  const position = queue.findIndex((b) => b.id === selectedId);
+  const nextId = position >= 0 ? queue[position + 1]?.id : undefined;
+  /** Campos ocultos para que guardar o saltar vuelva a la misma lista filtrada. */
+  const returnFields = filtered && (
+    <>
+      {q && <input type="hidden" name="q" value={q} />}
+      {chainId > 0 && <input type="hidden" name="cadena" value={chainId} />}
+      {nextId && <input type="hidden" name="siguiente" value={nextId} />}
+    </>
+  );
+  /** Enlace a una sucursal que conserva el filtro. */
+  const branchHref = (id: number) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (chainId) params.set("cadena", String(chainId));
+    params.set("sucursal", String(id));
+    return `/admin/llamadas?${params}`;
+  };
   const selectedId = Number(sp.sucursal) || queue[0]?.id || 0;
   const call = selectedId ? await getBranchCall(selectedId) : null;
   const saved = Number(sp.guardados) || 0;
@@ -82,31 +111,80 @@ async function Calls({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
-        <ol className="order-2 flex flex-col divide-y divide-line overflow-hidden rounded-[1.6rem] bg-surface shadow-soft lg:order-1">
-          {queue.map((b, i) => (
-            <li key={b.id}>
-              <Link
-                href={`/admin/llamadas?sucursal=${b.id}`}
-                aria-current={b.id === selectedId ? "true" : undefined}
-                className={`flex gap-3 px-4 py-3 transition hover:bg-surface2 ${b.id === selectedId ? "bg-surface2" : ""}`}
-              >
-                <span className="font-mono text-xs font-bold text-muted">{i + 1}</span>
-                <span className="min-w-0">
-                  <span className="block text-[11px] font-bold text-muted">{b.chainName}</span>
-                  <span className="block truncate font-bold">{b.name}</span>
-                  <span className="block text-xs text-muted">
-                    {b.lastCalledAt ? `Llamada ${timeAgo(b.lastCalledAt, now)}` : "Nunca llamada"}
+        <div className="order-2 flex flex-col gap-3 lg:order-1">
+          <form
+            method="get"
+            role="search"
+            className="flex flex-col gap-2 rounded-[1.6rem] bg-surface p-4 shadow-soft"
+          >
+            <label className="flex flex-col gap-1.5 text-sm font-extrabold">
+              Buscar sucursal
+              <input
+                name="q"
+                type="search"
+                defaultValue={q}
+                placeholder="Nombre o dirección"
+                autoComplete="off"
+                className="input py-2.5 text-sm"
+              />
+            </label>
+            <label className="flex flex-col gap-1.5 text-sm font-extrabold">
+              Cadena
+              <select name="cadena" defaultValue={chainId || ""} className="input py-2.5 text-sm">
+                <option value="">Todas</option>
+                {chains.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.branches})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex items-center gap-3">
+              <button type="submit" className="btn-primary flex-1 justify-center">
+                Filtrar
+              </button>
+              {filtered && (
+                <Link href="/admin/llamadas" className="text-sm font-bold underline">
+                  Ver la cola
+                </Link>
+              )}
+            </div>
+            <p className="text-xs text-muted">
+              {filtered
+                ? queue.length >= CALL_SEARCH_LIMIT
+                  ? `Primeras ${CALL_SEARCH_LIMIT}; afina la búsqueda para ver más.`
+                  : `${queue.length} ${queue.length === 1 ? "sucursal" : "sucursales"}, con o sin teléfono.`
+                : "Sin filtro: la cola de las 10 que toca llamar."}
+            </p>
+          </form>
+          <ol className="flex flex-col divide-y divide-line overflow-hidden rounded-[1.6rem] bg-surface shadow-soft">
+            {queue.map((b, i) => (
+              <li key={b.id}>
+                <Link
+                  href={branchHref(b.id)}
+                  aria-current={b.id === selectedId ? "true" : undefined}
+                  className={`flex gap-3 px-4 py-3 transition hover:bg-surface2 ${b.id === selectedId ? "bg-surface2" : ""}`}
+                >
+                  <span className="font-mono text-xs font-bold text-muted">{i + 1}</span>
+                  <span className="min-w-0">
+                    <span className="block text-[11px] font-bold text-muted">{b.chainName}</span>
+                    <span className="block truncate font-bold">{b.name}</span>
+                    <span className="block text-xs text-muted">
+                      {b.lastCalledAt ? `Llamada ${timeAgo(b.lastCalledAt, now)}` : "Nunca llamada"}
+                      {!b.phone && " · sin teléfono"}
+                      {b.whatsappOn && <b className="text-ok"> · WhatsApp</b>}
+                    </span>
                   </span>
-                </span>
-              </Link>
-            </li>
-          ))}
-          {!queue.length && (
-            <li className="px-4 py-6 text-sm font-semibold text-muted">
-              No hay sucursales con teléfono.
-            </li>
-          )}
-        </ol>
+                </Link>
+              </li>
+            ))}
+            {!queue.length && (
+              <li className="px-4 py-6 text-sm font-semibold text-muted">
+                {filtered ? "Ninguna sucursal coincide." : "No hay sucursales con teléfono."}
+              </li>
+            )}
+          </ol>
+        </div>
 
         {call ? (
           <section className="order-1 flex flex-col gap-4 lg:order-2">
@@ -136,6 +214,7 @@ async function Calls({
                 )}
                 <form action={skipBranchCallAction}>
                   <input type="hidden" name="branchId" value={call.branch.id} />
+                  {returnFields}
                   <button type="submit" className="btn-ghost w-full justify-center">
                     No contestó
                   </button>
@@ -169,6 +248,7 @@ async function Calls({
               key={call.branch.id}
               branchId={call.branch.id}
               now={now}
+              returnFields={returnFields}
               meds={call.meds.map((m) => ({
                 ...m,
                 confirmedAt: m.confirmedAt ? new Date(m.confirmedAt).getTime() : null,
@@ -177,7 +257,7 @@ async function Calls({
           </section>
         ) : (
           <p className="order-1 rounded-2xl bg-surface2 p-5 text-sm font-semibold text-muted lg:order-2">
-            Esa sucursal no existe.
+            {selectedId ? "Esa sucursal no existe." : "Elige una sucursal de la lista."}
           </p>
         )}
       </div>

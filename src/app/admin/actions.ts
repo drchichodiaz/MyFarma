@@ -100,7 +100,23 @@ export async function saveBranchCallAction(
     parsed.data.entries.map((e) => e.medicationId),
     admin.id,
   );
-  redirect(`/admin/llamadas?guardados=${result.saved}`);
+  redirect(callsUrl(form, { guardados: String(result.saved) }));
+}
+
+/**
+ * Vuelta a /admin/llamadas después de guardar o saltar. Si se llamó desde una lista filtrada,
+ * conserva el filtro (q, cadena) y abre la siguiente sucursal de esa lista (siguiente).
+ */
+function callsUrl(form: FormData, extra: Record<string, string>) {
+  const params = new URLSearchParams();
+  const q = form.get("q");
+  const chainId = Number(form.get("cadena"));
+  const next = Number(form.get("siguiente"));
+  if (typeof q === "string" && q.trim()) params.set("q", q.trim().slice(0, 80));
+  if (Number.isInteger(chainId) && chainId > 0) params.set("cadena", String(chainId));
+  if (params.size && Number.isInteger(next) && next > 0) params.set("sucursal", String(next));
+  for (const [key, value] of Object.entries(extra)) params.set(key, value);
+  return `/admin/llamadas?${params}`;
 }
 
 /** «No contestó»: la sucursal pasa al final de la lista sin crear reportes. */
@@ -109,7 +125,7 @@ export async function skipBranchCallAction(form: FormData) {
   const branchId = Number(form.get("branchId"));
   if (!Number.isInteger(branchId) || branchId <= 0) return;
   await markBranchCalled(branchId);
-  redirect("/admin/llamadas?salto=1");
+  redirect(callsUrl(form, { salto: "1" }));
 }
 
 /**
