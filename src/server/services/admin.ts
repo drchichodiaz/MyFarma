@@ -11,6 +11,7 @@ import {
   chainColor,
   isShortMapsLink,
   uniqueSlug,
+  type BranchEdit,
   type NewBranch,
 } from "@/lib/new-branch";
 import { recomputeAvailability } from "./reports";
@@ -319,7 +320,7 @@ export async function getBranchCall(branchId: number) {
         whatsapp: true,
         whatsappOptInAt: true,
         whatsappOptOutAt: true,
-        chain: { select: { name: true } },
+        chain: { select: { id: true, name: true } },
       },
     }),
     db.$queryRaw<BranchCallMed[]>`
@@ -536,4 +537,80 @@ export async function resolveShortMapsLink(link: string): Promise<string | null>
     url = new URL(next, url).toString();
   }
   return isShortMapsLink(url) ? null : url;
+}
+
+/** Una sucursal con lo que se puede editar en «Editar datos». */
+export async function getBranchForEdit(branchId: number) {
+  await connection();
+  const branch = await db.branch.findUnique({
+    where: { id: branchId },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      phone: true,
+      hours: true,
+      chain: { select: { id: true, name: true, _count: { select: { branches: true } } } },
+    },
+  });
+  if (!branch) return null;
+  const { chain, ...rest } = branch;
+  return {
+    ...rest,
+    chainId: chain.id,
+    chainName: chain.name,
+    /** La cadena es solo de esta sucursal (una independiente): se puede cambiar su nombre. */
+    ownChain: chain._count.branches === 1,
+  };
+}
+
+/**
+ * Guarda «Editar datos». El slug no cambia (los enlaces siguen sirviendo). El nombre de la cadena
+ * solo se cambia si la cadena es de esta sucursal sola; si la sucursal pasa a otra cadena y la
+ * anterior queda vacía, la anterior se borra.
+ */
+export async function updateBranch(
+  e: BranchEdit,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await db.$transaction(async (tx) => {
+      const current = await tx.branch.findUnique({
+        where: { id: e.branchId },
+        select: { chainId: true },
+      });
+      if (!current) throw new UserError("Esa sucursal no existe.");
+      const moved = current.chainId !== e.chainId;
+      if (
+        moved &&
+        !(await tx.chain.findUnique({ where: { id: e.chainId }, select: { id: true } }))
+      ) {
+        throw new UserError("Esa cadena no existe.");
+      }
+
+      await tx.branch.update({
+        where: { id: e.branchId },
+        data: {
+          chainId: e.chainId,
+          name: e.name,
+          address: e.address,
+          phone: e.phone,
+          hours: e.hours,
+        },
+      });
+
+      if (!moved && e.chainName) {
+        const count = await tx.branch.count({ where: { chainId: e.chainId } });
+        if (count === 1) {
+          await tx.chain.update({ where: { id: e.chainId }, data: { name: e.chainName } });
+        }
+      }
+      if (moved && (await tx.branch.count({ where: { chainId: current.chainId } })) === 0) {
+        await tx.chain.delete({ where: { id: current.chainId } });
+      }
+    });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof UserError) return { ok: false, error: error.message };
+    throw error;
+  }
 }

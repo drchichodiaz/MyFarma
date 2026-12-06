@@ -174,3 +174,58 @@ export function parseNewBranch(
     },
   };
 }
+
+export type BranchEdit = {
+  branchId: number;
+  chainId: number;
+  /** Nombre nuevo de la cadena; solo se usa si la cadena es de esta sucursal sola. */
+  chainName: string | null;
+  name: string;
+  address: string;
+  phone: string | null;
+  hours: string | null;
+};
+
+/** Lee el formulario de «Editar datos» de una sucursal (ubicación y WhatsApp van aparte). */
+export function parseBranchEdit(
+  entries: Iterable<[string, FormDataEntryValue]>,
+): { ok: true; data: BranchEdit } | { ok: false; error: string } {
+  const f = Object.fromEntries(entries);
+
+  const branchId = Number(f.branchId);
+  if (!Number.isInteger(branchId) || branchId <= 0) {
+    return { ok: false, error: "Falta la sucursal." };
+  }
+  const chainId = Number(f.chainId);
+  if (!Number.isInteger(chainId) || chainId <= 0) return { ok: false, error: "Elige una cadena." };
+
+  const chainName = "chainName" in f ? text(f.chainName, 60) : null;
+  if (chainName !== null && chainName.length < 3) {
+    return { ok: false, error: "Escribe el nombre de la farmacia." };
+  }
+
+  const name = text(f.name, 80);
+  if (name.length < 2) return { ok: false, error: "Escribe el barrio o el nombre de la sucursal." };
+
+  const address = text(f.address, 200);
+  if (address.length < 3) return { ok: false, error: "Escribe la dirección." };
+
+  const phoneRaw = text(f.phone, 30);
+  const phone = phoneRaw ? formatPanamaPhone(phoneRaw) : null;
+  if (phoneRaw && !phone) {
+    return { ok: false, error: "El teléfono debe ser de Panamá (223-4567 o 6xxx-xxxx)." };
+  }
+
+  return {
+    ok: true,
+    data: {
+      branchId,
+      chainId,
+      chainName,
+      name,
+      address,
+      phone,
+      hours: text(f.hours, 120) || null,
+    },
+  };
+}

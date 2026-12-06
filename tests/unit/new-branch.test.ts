@@ -5,6 +5,7 @@ import {
   chainColor,
   formatPanamaPhone,
   isShortMapsLink,
+  parseBranchEdit,
   parseMapsLink,
   parseNewBranch,
   uniqueSlug,
@@ -132,5 +133,49 @@ describe("parseNewBranch", () => {
     expect(err({ whatsapp: "223-4567" })).toMatch(/celular/);
     expect(err({ optIn: "on" })).toMatch(/falta el WhatsApp/);
     expect(err({ whatsapp: "6639-4993", intent: "send" })).toMatch(/marca que aceptó/);
+  });
+});
+
+describe("parseBranchEdit", () => {
+  const edit = {
+    branchId: "12",
+    chainId: "4",
+    name: "Betania",
+    address: "Vía Ricardo J. Alfaro, local 4",
+  };
+
+  it("lee los datos y deja vacíos teléfono y horario", () => {
+    expect(parseBranchEdit(form({ ...edit, phone: "", hours: " " }))).toEqual({
+      ok: true,
+      data: {
+        branchId: 12,
+        chainId: 4,
+        chainName: null,
+        name: "Betania",
+        address: "Vía Ricardo J. Alfaro, local 4",
+        phone: null,
+        hours: null,
+      },
+    });
+  });
+
+  it("toma el nombre de la farmacia solo si viene en el formulario", () => {
+    const r = parseBranchEdit(
+      form({ ...edit, chainName: " Farmacia  Lourdes ", phone: "2234567" }),
+    );
+    expect(r.ok && r.data.chainName).toBe("Farmacia Lourdes");
+    expect(r.ok && r.data.phone).toBe("+507 223-4567");
+  });
+
+  it("explica qué falta", () => {
+    const err = (fields: Record<string, string>) => {
+      const r = parseBranchEdit(form({ ...edit, ...fields }));
+      return r.ok ? null : r.error;
+    };
+    expect(err({ branchId: "x" })).toMatch(/sucursal/);
+    expect(err({ chainId: "" })).toMatch(/cadena/);
+    expect(err({ chainName: "" })).toMatch(/nombre de la farmacia/);
+    expect(err({ address: "" })).toMatch(/dirección/);
+    expect(err({ phone: "99" })).toMatch(/teléfono/);
   });
 });

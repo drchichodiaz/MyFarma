@@ -7,6 +7,7 @@ import {
   getPinBranches,
   nearbyBranches,
   resolveShortMapsLink,
+  updateBranch,
   type NearbyBranch,
   requireAdmin,
   setBranchCoords,
@@ -24,7 +25,13 @@ import {
 import { parseBranchCall, parseCallSheet, summarizeCall } from "@/lib/call-sheet";
 import { branchPoint } from "@/lib/geo";
 import { panamaWhatsapp } from "@/lib/whatsapp";
-import { NEARBY_M, isShortMapsLink, parseMapsLink, parseNewBranch } from "@/lib/new-branch";
+import {
+  NEARBY_M,
+  isShortMapsLink,
+  parseBranchEdit,
+  parseMapsLink,
+  parseNewBranch,
+} from "@/lib/new-branch";
 import { enqueueWhatsapp } from "@/server/queue";
 import { whatsappEnabled } from "@/server/whatsapp-api";
 
@@ -244,4 +251,23 @@ export async function resolveMapsLinkAction(
       error: "Ese enlace no trae el punto. En Maps toca la farmacia y comparte su enlace.",
     }
   );
+}
+
+export type BranchEditState = { status: "idle" } | { status: "error"; message: string };
+
+/** «Editar datos» de una sucursal: guarda y vuelve a su ficha de /admin/llamadas. */
+export async function updateBranchAction(
+  _prev: BranchEditState,
+  form: FormData,
+): Promise<BranchEditState> {
+  if (!(await requireAdmin())) return { status: "error", message: "Solo un admin." };
+  const parsed = parseBranchEdit(form.entries());
+  if (!parsed.ok) return { status: "error", message: parsed.error };
+
+  const result = await updateBranch(parsed.data);
+  if (!result.ok) return { status: "error", message: result.error };
+
+  updateTag(TAGS.catalog);
+  updateTag(TAGS.availabilityAll);
+  redirect(`/admin/llamadas?sucursal=${parsed.data.branchId}&editada=1`);
 }

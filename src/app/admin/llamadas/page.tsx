@@ -89,6 +89,11 @@ async function Calls({
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
           <div className="h-full rounded-full bg-ok" style={{ width: `${pct}%` }} />
         </div>
+        {sp.editada && (
+          <p role="status" className="mt-3 text-sm font-semibold text-ok">
+            Datos guardados.
+          </p>
+        )}
         {sp.nueva && (
           <p role="status" className="mt-3 text-sm font-semibold text-ok">
             {sp.nueva === "enviada"
@@ -207,6 +212,17 @@ async function Calls({
                   {call.branch.lastCalledAt
                     ? `Última llamada ${timeAgo(call.branch.lastCalledAt, now)}`
                     : "Nunca llamada"}
+                </p>
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold">
+                  <Link href={`/admin/farmacias/${call.branch.id}/editar`} className="underline">
+                    Editar datos
+                  </Link>
+                  <Link
+                    href={`/admin/sucursales?cadena=${call.branch.chain.id}&sucursal=${call.branch.id}`}
+                    className="underline"
+                  >
+                    Mover el punto
+                  </Link>
                 </p>
               </div>
               <div className="flex shrink-0 flex-col gap-2">
