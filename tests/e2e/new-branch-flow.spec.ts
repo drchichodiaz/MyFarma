@@ -54,5 +54,5 @@ test("agregar una farmacia independiente con el GPS", async ({ page }) => {
   // Su cadena ya aparece en Sucursales, con el punto revisado.
   await page.goto("/admin/sucursales");
   await page.getByRole("navigation", { name: "Cadenas" }).getByRole("link", { name }).click();
-  await expect(page.getByText("Revisada")).toBeVisible();
+  await expect(page.getByText("Revisada", { exact: true })).toBeVisible();
 });
