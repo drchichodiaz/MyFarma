@@ -45,6 +45,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             Carga rápida
           </Link>
           <Link
+            href="/admin/farmacias/nueva"
+            className="shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap hover:bg-surface"
+          >
+            Agregar farmacia
+          </Link>
+          <Link
             href="/admin/sucursales"
             className="shrink-0 rounded-full px-4 py-2 text-sm font-bold whitespace-nowrap hover:bg-surface"
           >

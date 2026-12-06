@@ -89,6 +89,13 @@ async function Calls({
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
           <div className="h-full rounded-full bg-ok" style={{ width: `${pct}%` }} />
         </div>
+        {sp.nueva && (
+          <p role="status" className="mt-3 text-sm font-semibold text-ok">
+            {sp.nueva === "enviada"
+              ? "Farmacia agregada. La encuesta va en camino a su WhatsApp: que toquen «Sí» y contesten."
+              : "Farmacia agregada. Ya aparece en el mapa."}
+          </p>
+        )}
         {(saved > 0 || sp.salto) && (
           <p role="status" className="mt-3 text-sm font-semibold text-ok">
             {saved > 0

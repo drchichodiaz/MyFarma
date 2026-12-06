@@ -3,7 +3,11 @@
 import { refresh as refreshRouter, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import {
+  createBranch,
   getPinBranches,
+  nearbyBranches,
+  resolveShortMapsLink,
+  type NearbyBranch,
   requireAdmin,
   setBranchCoords,
   setBranchWhatsapp,
@@ -20,7 +24,9 @@ import {
 import { parseBranchCall, parseCallSheet, summarizeCall } from "@/lib/call-sheet";
 import { branchPoint } from "@/lib/geo";
 import { panamaWhatsapp } from "@/lib/whatsapp";
+import { NEARBY_M, isShortMapsLink, parseMapsLink, parseNewBranch } from "@/lib/new-branch";
 import { enqueueWhatsapp } from "@/server/queue";
+import { whatsappEnabled } from "@/server/whatsapp-api";
 
 function refresh(medicationIds: number[], userId?: string | null) {
   for (const id of new Set(medicationIds)) updateTag(TAGS.availability(id));
@@ -185,4 +191,57 @@ export async function sendWhatsappNowAction(
   }
   await enqueueWhatsapp({ type: "invite", branchId });
   return { status: "sent" };
+}
+
+export type NewBranchState =
+  | { status: "idle" }
+  | { status: "error"; message: string }
+  /** Hay otra sucursal muy cerca: se muestra y se pide confirmar antes de crear. */
+  | { status: "nearby"; nearby: NearbyBranch[] };
+
+/**
+ * «Agregar farmacia»: la crea (con su cadena si es independiente), avisa antes si ya hay otra
+ * a menos de 100 m y, si se pidió, manda la encuesta de WhatsApp. Termina en su ficha de
+ * /admin/llamadas, donde se pueden cargar a mano lo que tengan.
+ */
+export async function createBranchAction(
+  _prev: NewBranchState,
+  form: FormData,
+): Promise<NewBranchState> {
+  if (!(await requireAdmin())) return { status: "error", message: "Solo un admin." };
+  const parsed = parseNewBranch(form.entries());
+  if (!parsed.ok) return { status: "error", message: parsed.error };
+  const data = parsed.data;
+
+  if (!data.confirmedNearby) {
+    const nearby = await nearbyBranches(data, NEARBY_M);
+    if (nearby.length) return { status: "nearby", nearby };
+  }
+
+  const result = await createBranch(data);
+  if (!result.ok) return { status: "error", message: result.error };
+
+  updateTag(TAGS.catalog);
+  updateTag(TAGS.availabilityAll);
+  const sent = data.sendNow && whatsappEnabled;
+  if (sent) await enqueueWhatsapp({ type: "invite", branchId: result.id });
+  redirect(`/admin/llamadas?sucursal=${result.id}&nueva=${sent ? "enviada" : "1"}`);
+}
+
+/** Enlace de Google Maps (corto o largo) → punto, para el formulario de «Agregar farmacia». */
+export async function resolveMapsLinkAction(
+  link: string,
+): Promise<{ lat: number; lng: number } | { error: string }> {
+  if (!(await requireAdmin())) return { error: "Solo un admin." };
+  const text = String(link).slice(0, 2_000);
+  let long: string | null = text;
+  if (isShortMapsLink(text)) {
+    long = await resolveShortMapsLink(text).catch(() => null);
+    if (!long) return { error: "No se pudo abrir ese enlace. Prueba con el GPS." };
+  }
+  return (
+    parseMapsLink(long) ?? {
+      error: "Ese enlace no trae el punto. En Maps toca la farmacia y comparte su enlace.",
+    }
+  );
 }

@@ -5,6 +5,14 @@ import { Prisma, type PhotoStatus, type Role } from "@/generated/prisma/client";
 import type { Status } from "@/lib/status";
 import { currentUser } from "@/server/auth";
 import { db } from "@/server/db";
+import { slugify } from "@/lib/branch-import";
+import {
+  branchSlugBase,
+  chainColor,
+  isShortMapsLink,
+  uniqueSlug,
+  type NewBranch,
+} from "@/lib/new-branch";
 import { recomputeAvailability } from "./reports";
 
 /**
@@ -410,4 +418,122 @@ export async function setBranchWhatsapp(
     },
   });
   return { ok: true };
+}
+
+/** Cadenas para el selector de «Agregar farmacia», con cuántas sucursales tienen. */
+export async function getChainOptions() {
+  await connection();
+  return db.$queryRaw<{ id: number; name: string; branches: number }[]>`
+    SELECT c.id, c.name, COUNT(b.id)::int AS branches
+    FROM chains c LEFT JOIN branches b ON b.chain_id = c.id
+    GROUP BY c.id ORDER BY c.name`;
+}
+
+export type NearbyBranch = { id: number; name: string; chainName: string; meters: number };
+
+/** Sucursales a menos de `meters` de un punto (para avisar de un posible duplicado). */
+export async function nearbyBranches(point: { lat: number; lng: number }, meters: number) {
+  return db.$queryRaw<NearbyBranch[]>`
+    WITH here AS (
+      SELECT ST_SetSRID(ST_MakePoint(${point.lng}, ${point.lat}), 4326)::geography AS g
+    )
+    SELECT b.id, b.name, c.name AS "chainName",
+           ROUND(ST_Distance(b.location, here.g))::int AS meters
+    FROM branches b JOIN chains c ON c.id = b.chain_id, here
+    WHERE ST_DWithin(b.location, here.g, ${meters})
+    ORDER BY meters
+    LIMIT 5`;
+}
+
+/**
+ * Crea una sucursal que un admin visitó (y su cadena, si es una farmacia independiente).
+ * Queda verificada y con el punto revisado; el trigger de la tabla llena `location`.
+ */
+export async function createBranch(
+  b: NewBranch,
+): Promise<{ ok: true; id: number } | { ok: false; error: string }> {
+  if (b.whatsapp) {
+    const other = await db.branch.findFirst({
+      where: { whatsapp: b.whatsapp },
+      select: { name: true, chain: { select: { name: true } } },
+    });
+    if (other)
+      return { ok: false, error: `Ese WhatsApp ya es de ${other.chain.name} ${other.name}.` };
+  }
+  try {
+    const id = await db.$transaction(async (tx) => {
+      let chain: { id: number; slug: string };
+      if (b.chainId) {
+        const found = await tx.chain.findUnique({
+          where: { id: b.chainId },
+          select: { id: true, slug: true },
+        });
+        if (!found) throw new UserError("Esa cadena no existe.");
+        chain = found;
+      } else {
+        const base = slugify(b.chainName!);
+        const taken = await tx.chain.findMany({
+          where: { slug: { startsWith: base } },
+          select: { slug: true },
+        });
+        const slug = uniqueSlug(
+          base,
+          taken.map((c) => c.slug),
+        );
+        chain = await tx.chain.create({
+          data: { slug, name: b.chainName!, color: chainColor(slug) },
+          select: { id: true, slug: true },
+        });
+      }
+      const base = branchSlugBase(chain.slug, b.name);
+      const taken = await tx.branch.findMany({
+        where: { slug: { startsWith: base } },
+        select: { slug: true },
+      });
+      const now = new Date();
+      const branch = await tx.branch.create({
+        data: {
+          slug: uniqueSlug(
+            base,
+            taken.map((r) => r.slug),
+          ),
+          chainId: chain.id,
+          name: b.name,
+          address: b.address,
+          phone: b.phone,
+          hours: b.hours,
+          lat: b.lat,
+          lng: b.lng,
+          verified: true,
+          coordsCheckedAt: now,
+          whatsapp: b.whatsapp,
+          whatsappOptInAt: b.whatsapp && b.optIn ? now : null,
+        },
+        select: { id: true },
+      });
+      return branch.id;
+    });
+    return { ok: true, id };
+  } catch (error) {
+    if (error instanceof UserError) return { ok: false, error: error.message };
+    throw error;
+  }
+}
+
+/** Error con un mensaje para mostrar al admin (cancela la transacción). */
+class UserError extends Error {}
+
+/**
+ * Sigue un enlace corto de compartir de Google Maps (maps.app.goo.gl) hasta el enlace largo,
+ * que sí trae el punto. Solo esos dominios, sin seguir redirecciones a ciegas.
+ */
+export async function resolveShortMapsLink(link: string): Promise<string | null> {
+  let url = link.trim();
+  for (let hop = 0; hop < 3 && isShortMapsLink(url); hop++) {
+    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(5_000) });
+    const next = res.headers.get("location");
+    if (!next) return null;
+    url = new URL(next, url).toString();
+  }
+  return isShortMapsLink(url) ? null : url;
 }
