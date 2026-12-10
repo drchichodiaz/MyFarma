@@ -5,7 +5,10 @@ import { MedCard, MedCardSkeleton } from "@/components/med/med-card";
 import { SearchBox } from "@/components/search/search-box";
 import { getAllMedications } from "@/server/services/catalog";
 
-export const metadata: Metadata = { title: "Buscar medicamento" };
+export const metadata: Metadata = {
+  title: "Buscar medicamento",
+  alternates: { canonical: "/buscar" },
+};
 
 export default function SearchPage() {
   return (

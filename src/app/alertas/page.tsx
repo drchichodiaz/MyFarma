@@ -8,7 +8,11 @@ import { getAlertFormData, getUserAlerts, pushEnabled } from "@/server/services/
 import { AlertForm } from "./alert-form";
 import { AlertList } from "./alert-list";
 
-export const metadata: Metadata = { title: "Alertas" };
+export const metadata: Metadata = {
+  title: "Alertas",
+  // ?med=… preselecciona el formulario: para Google es la misma página.
+  alternates: { canonical: "/alertas" },
+};
 
 export default function AlertsPage({ searchParams }: PageProps<"/alertas">) {
   return (

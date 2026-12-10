@@ -4,6 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Condiciones de uso",
   description: "Las reglas para usar MyFarma: qué es, qué no es y cómo reportar.",
+  alternates: { canonical: "/terminos" },
 };
 
 const UPDATED = "26 de noviembre de 2026";

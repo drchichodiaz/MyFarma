@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { AtRequest } from "@/components/at-request";
@@ -13,6 +14,9 @@ import { SearchBox } from "@/components/search/search-box";
 import { JsonLd } from "@/components/site/json-ld";
 import { WhatsappBotChip } from "@/components/site/whatsapp-bot";
 import { Icon, type IconName } from "@/components/ui/icon";
+
+// Los enlaces compartidos llegan con ?utm_…/?fbclid: la portada es una sola.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const STEPS: [string, string, string, string, IconName][] = [
   ["bg-tsalmon", "1", "Busca", "Escribe el principio activo y la concentración.", "search"],

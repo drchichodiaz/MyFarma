@@ -8,7 +8,12 @@ import { getReportOptions } from "@/server/services/reports";
 import { photosEnabled } from "@/server/storage";
 import { ReportForm } from "./report-form";
 
-export const metadata: Metadata = { title: "Reportar" };
+export const metadata: Metadata = {
+  title: "Reportar",
+  // Un formulario por cada medicamento × sucursal (?med=…&sucursal=…): no aporta en Google.
+  robots: { index: false, follow: true },
+  alternates: { canonical: "/reportar" },
+};
 
 export default function ReportPage({ searchParams }: PageProps<"/reportar">) {
   return (

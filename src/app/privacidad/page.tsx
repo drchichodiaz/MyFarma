@@ -4,6 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Privacidad",
   description: "Qué datos guarda MyFarma, para qué, con quién se comparten y cómo borrarlos.",
+  alternates: { canonical: "/privacidad" },
 };
 
 const UPDATED = "3 de diciembre de 2026";
